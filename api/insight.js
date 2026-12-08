@@ -205,10 +205,16 @@ function buildActivityCall({ activityLabel, score, factors, c, outlook, bestWind
     ? `\n- Pavement temp (direct sun): ~${formatTemp(c.pavementTemp, units)}` : '';
 
   // Preview mode has a measured rain rate from Open-Meteo but no daily accumulation.
-  const rainNow = `Raining now: ${formatPrecipRate(c?.precipRate ?? 0, units)}`;
-  const rainLine = isPreview
-    ? rainNow
-    : `${rainNow}, ${formatPrecipTotal(c?.precipTotal ?? 0, units)} total today`;
+  // On a snowmelt day (c.precipKind, see precipType.js) the gauge's water is
+  // melt, not rain, and the prompt says so.
+  const kind = PRECIP_KINDS.includes(c?.precipKind) ? c.precipKind : null;
+  const rainNow = kind === 'melt'
+    ? 'Raining now: no (the rain gauge is collecting snowmelt, not rain)'
+    : `Raining now: ${formatPrecipRate(c?.precipRate ?? 0, units)}`;
+  const totalWords = kind && kind !== 'rain' && kind !== 'none'
+    ? `${formatPrecipTotal(c?.precipTotal ?? 0, units)} in the rain gauge today, ${TAG_WORDS[kind]}`
+    : `${formatPrecipTotal(c?.precipTotal ?? 0, units)} total today`;
+  const rainLine = isPreview ? rainNow : `${rainNow}, ${totalWords}`;
 
   const outlookLine = outlook
     ? `Rest of today by part of day (${tempUnitLabel(units)}): ${outlook}`
@@ -293,7 +299,7 @@ async function handleDailyInsight(req, res) {
   // here from the day's summary.
   const kindOf = k => (PRECIP_KINDS.includes(k) ? k : null);
   const yoyPrecipKind   = kindOf(req.body?.yoyPrecipKind);
-  const todayPrecipKind = kindOf(req.body?.todayPrecipKind);
+  const todayPrecipKind = kindOf(req.body?.todayPrecipKind) ?? kindOf(c?.precipKind);
   const units = resolveUnits(req.body);
   const isPreview = sourceType === SOURCE_TYPES.FORECAST_MODEL;
   const key = keyPrefix(units, isPreview) + `daily|${stationId}|${date}|${bucket(c?.temp, 2, 70)}|${period ?? 'unknown'}|${lookahead ?? 'steady'}|${yoyPrecipKind ?? '-'}|${todayPrecipKind ?? '-'}`;
@@ -328,6 +334,12 @@ const LAST_YEAR_PRECIP = {
   mixed:   amt => `; a mix of rain and snow fell that day (the rain gauge recorded ${amt})`,
   melt:    amt => `; no precipitation fell that day, but the rain gauge recorded ${amt} from snow melting into it: if you mention it, call it snowmelt, not rain`,
   unknown: amt => `; the rain gauge recorded ${amt} over the whole day, on a day cold enough for snow: call it precipitation, not rain or snow`,
+};
+const TAG_WORDS = {
+  frozen:  'from snow or ice',
+  mixed:   'from rain and snow',
+  melt:    'likely snowmelt, not precipitation',
+  unknown: 'possibly snow',
 };
 const TODAY_PRECIP = {
   frozen:  amt => `snow or ice fell earlier today (the rain gauge has ${amt} of it as water)`,

@@ -3,6 +3,7 @@
 // disagree. Pure and tested.
 import { THEME_IDS } from '../themes.js';
 import { iconFor, labelFor, forNight, NIGHT_ICON } from './weatherIcons';
+import { rainRateOf } from './precipType';
 
 // TWC iconCodes by sky. (0–2 are tornado / tropical storm / hurricane.)
 export const ICON_STORMY = new Set([0, 1, 2, 3, 4, 17, 37, 38, 47]);
@@ -31,7 +32,7 @@ export function resolveAutoTheme(current) {
 
   const isDay      = (current.isDay ?? 1) === 1;
   const iconCode   = current.iconCode ?? null;
-  const precipRate = current.precipRate;   // null → station has no rain sensor
+  const precipRate = rainRateOf(current);  // null → station has no rain sensor; snowmelt → 0
   const uv         = current.uv;           // null → no UV sensor
   const solar      = current.solar;        // null → no solar sensor
 
@@ -75,7 +76,7 @@ export function resolveAutoTheme(current) {
 // The hero card's condition when the station reports no iconCode: read the
 // sky from its own rain gauge and solar sensor.
 export function deriveFromSensors(obs) {
-  const precip = obs.precipRate ?? 0;
+  const precip = rainRateOf(obs) ?? 0;
   if (precip > SKY.HEAVY_RAIN_RATE) return { icon: '🌧️', label: 'Heavy Rain' };
   if (precip > 0)                   return { icon: '🌦️', label: 'Light Rain' };
   if (!obs.isDay)                   return { icon: NIGHT_ICON, label: 'Clear' };

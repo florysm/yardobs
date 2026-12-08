@@ -13,7 +13,7 @@ import {
   todayPrecipFromRecent,
 } from '../utils/trends';
 import { useTrendsData } from '../hooks/useTrendsData';
-import { toDateStr, lastYearKey } from '../utils/dateUtils';
+import { lastYearKey } from '../utils/dateUtils';
 import { classifyPrecip, modelDay, precipTag, precipMarker } from '../utils/precipType';
 
 const RANGES = [
@@ -275,11 +275,9 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
   const lyCurrentObs  = lyObsAtHour(yoy.lyRaw, now.getHours());
   const lyCurrentTemp = lyCurrentObs?.imperial?.tempAvg ?? lyCurrentObs?.imperial?.tempHigh ?? null;
   const forecastHighToday = forecast?.[0]?.tempMax ?? null;
-  const todayKey       = toDateStr(now);
   const lyKey          = lastYearKey(now);
-  const todayPrecipKind = current?.precipTotal != null
-    ? kindOf(todayKey, current.precipTotal, todaySum?.tempLow ?? null)
-    : null;
+  // Today's label is worked out once for the whole app (useTodayPrecipKind).
+  const todayPrecipKind = current?.precipKind ?? null;
   const lyPrecipKind = lySum ? kindOf(lyKey, lySum.precipTotal, lySum.tempLow, yoy.lyRaw) : null;
   const precipNote = [
     precipTag(todayPrecipKind) && `Today: ${precipTag(todayPrecipKind)}`,

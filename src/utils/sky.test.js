@@ -19,6 +19,11 @@ describe('resolveAutoTheme', () => {
     expect(resolveAutoTheme(day({ precipRate: 0.2 }))).toBe(THEME_IDS.stormy);
   });
 
+  it("a gauge filling with snowmelt isn't rain", () => {
+    expect(resolveAutoTheme(day({ precipRate: 0.05, iconCode: 26, precipKind: 'melt' }))).toBe(THEME_IDS.cloudy);
+    expect(deriveFromSensors(day({ precipRate: 0.05, precipKind: 'melt', solar: 600 })).label).toBe('Sunny');
+  });
+
   it('uses the model for wet only without a gauge (preview)', () => {
     expect(resolveAutoTheme(day({ iconCode: 12 }))).toBe(THEME_IDS.rainy);
     expect(resolveAutoTheme(day({ iconCode: 4 }))).toBe(THEME_IDS.stormy);

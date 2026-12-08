@@ -7,8 +7,8 @@ import { useInsight } from '../hooks/useInsight';
 import { FALLBACK_ICON } from '../utils/weatherIcons';
 import { heroCondition } from '../utils/sky';
 import { lastYearKey, toDateStr } from '../utils/dateUtils';
-import { tempAtHour, summarize } from '../utils/trends';
-import { classifyPrecip, modelDay } from '../utils/precipType';
+import { tempAtHour } from '../utils/trends';
+import { classifyPrecip, modelDay, precipTag } from '../utils/precipType';
 import { fetchPrecipModel } from '../utils/precipModel';
 import { currentDayPart } from '../utils/insightVocab';
 import { buildLookahead } from '../utils/outlook';
@@ -284,15 +284,14 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
       let yoyReadings = [];
       let yoyHourTemp = null;
       let yoyPrecipKind = null;
-      let todayPrecipKind = null;
+      // Today's label is worked out once for the whole app (useTodayPrecipKind).
+      const todayPrecipKind = current?.precipKind ?? null;
       if (!isModelData && stationId) {
         const lyKey = lastYearKey();
-        const todayKey = toDateStr(new Date());
         const { lat, lon } = current ?? {};
-        const [daily, hourly, todayHourly, lyModel, todayModel] = await Promise.all([
-          fetchHistoryDaily?.(lyKey), fetchHistory?.(lyKey), fetchHistory?.(todayKey),
-          fetchPrecipModel(lat, lon, lyKey, lyKey, todayKey),
-          fetchPrecipModel(lat, lon, todayKey, todayKey, todayKey),
+        const [daily, hourly, lyModel] = await Promise.all([
+          fetchHistoryDaily?.(lyKey), fetchHistory?.(lyKey),
+          fetchPrecipModel(lat, lon, lyKey, lyKey, toDateStr(new Date())),
         ]);
         yoyReadings = daily ?? [];
         yoyHourTemp = tempAtHour(hourly, clock.hour);
@@ -300,10 +299,6 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
         if (lyDay) {
           yoyPrecipKind = classifyPrecip({ gauge: lyDay.precipTotal, low: lyDay.tempLow, hourly, model: modelDay(lyModel, lyKey) });
         }
-        todayPrecipKind = classifyPrecip({
-          gauge: current?.precipTotal, low: summarize(todayHourly)?.tempLow ?? null,
-          hourly: todayHourly, model: modelDay(todayModel, todayKey),
-        });
       }
       return {
         type: 'daily', stationId: insightId, placeName: current?.neighborhood ?? null,
@@ -458,11 +453,12 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
               {[
                 { label: 'Wind',     val: windLabel },
                 { label: 'Pressure', val: current ? formatPressure(current.pressure, units) : '—' },
-                { label: 'Precip',   val: current ? formatPrecipTotal(current.precipTotal, units) : '—' },
-              ].map(({ label, val }) => (
+                { label: 'Precip',   val: current ? formatPrecipTotal(current.precipTotal, units) : '—', note: precipTag(current?.precipKind) },
+              ].map(({ label, val, note }) => (
                 <div key={label} style={{ background: 'var(--glass)', padding: '10px 8px', textAlign: 'center', backdropFilter: 'blur(8px)' }}>
                   <div style={{ fontSize: 9, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--tm)' }}>{label}</div>
                   <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--tp)', marginTop: 2, fontFamily: 'var(--font-mono)' }}>{val}</div>
+                  {note && <div style={{ fontSize: 9, color: 'var(--tm)', marginTop: 2 }}>{note}</div>}
                 </div>
               ))}
             </div>

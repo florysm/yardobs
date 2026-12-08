@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { rainRateOf } from '../utils/precipType';
 import { fmtHourShort } from '../utils/format';
 import { ACTIVITIES, DEFAULT_ACTIVITY_ID } from '../utils/activities';
 import { STORAGE_KEYS } from '../utils/storageKeys';
@@ -159,7 +160,7 @@ export default function ActivityScoreCard({ current, hourlyForecast, defaultActi
   // for cache invalidation via isNotableWeatherChange and for display.
   const currentWithThreat = useMemo(() => current ? {
     ...current,
-    rainThreat: Math.max(current.precipRate ?? 0, forecastRate),
+    rainThreat: Math.max(rainRateOf(current) ?? 0, forecastRate),
     forecastMaxProb,
   } : current, [current, forecastRate, forecastMaxProb]);
 

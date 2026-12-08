@@ -26,6 +26,12 @@ describe('pw (piecewise-linear)', () => {
 });
 
 describe('computeScore', () => {
+  it("doesn't dock the score for snowmelt in the gauge", () => {
+    const base = { temp: 70, windSpeed: 5, humidity: 50 };
+    const dry  = computeScore('bbq', { ...base, precipRate: 0 }, 'imperial').score;
+    expect(computeScore('bbq', { ...base, precipRate: 0.05, precipKind: 'melt' }, 'imperial').score).toBe(dry);
+    expect(computeScore('bbq', { ...base, precipRate: 0.05, precipKind: 'rain' }, 'imperial').score).toBeLessThan(dry);
+  });
   it('returns score + per-factor breakdown', () => {
     const r = computeScore('bbq', { temp: 70, windSpeed: 5, humidity: 50, precipRate: 0 }, 'imperial');
     expect(r.score).toBeGreaterThanOrEqual(0);

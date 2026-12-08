@@ -159,6 +159,14 @@ describe('insight handlers', () => {
     expect(create.mock.calls[0][0].messages[0].content).toContain('Not raining now; 0.30" fell earlier today');
   });
 
+  it('activity: snowmelt in the gauge is not rain', async () => {
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
+    await call({ activity: 'run', activityLabel: 'Running', score: 70, factors: [], stationId: 'MELT1',
+      current: { temp: 38, precipRate: 0.02, precipTotal: 0.11, precipKind: 'melt' }, period: 'afternoon', units: 'imperial' });
+    const prompt = create.mock.calls.at(-1)[0].messages[0].content;
+    expect(prompt).toContain('Raining now: no (the rain gauge is collecting snowmelt, not rain), 0.11" in the rain gauge today, likely snowmelt, not precipitation');
+  });
+
   it('activity: gets the outlook and the same best window the card shows', async () => {
     create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
     await call({ activity: 'run', activityLabel: 'Running', score: 55, factors: [{ name: 'Wind', score: 30 }],

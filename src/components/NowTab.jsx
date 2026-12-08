@@ -48,7 +48,9 @@ export default function NowTab({ current, isLoading, error, stationId, hourlyFor
           label="Rain Rate"
           value={isPreview ? '—' : rainRate.value}
           unit={isPreview ? '' : rainRate.unit}
-          trend={isPreview ? 'Not available' : undefined}
+          trend={isPreview ? 'Not available'
+            : current?.precipKind === 'melt' && (current?.precipRate ?? 0) > 0 ? 'Likely snowmelt'
+            : undefined}
         />
       </div>
 

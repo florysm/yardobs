@@ -20,6 +20,7 @@ import { DEFAULT_ACTIVITY_ID } from './utils/activities';
 import { toDateStr } from './utils/dateUtils';
 import { detectDefaultUnits } from './utils/units';
 import { resolveAutoTheme } from './utils/sky';
+import { useTodayPrecipKind } from './hooks/useTodayPrecipKind';
 import { readDeviceLink, isSetupHash, clearSetupHash, setupFingerprint } from './utils/deviceSetup';
 import { normalizeSize } from './utils/dashboardSize';
 
@@ -174,11 +175,17 @@ export default function App() {
 
   const { current, history, historyRecent, historyDaily, forecast, hourlyForecast, airQuality, alerts, isLoading, error, lastUpdated, fetchHistory, fetchHistoryRecent, fetchHistoryDaily, fetchForecast, fetchHourlyForecast, fetchAirQuality, fetchAlerts } = useWeather(profile, credentialsVersion);
 
+  // Today's gauge total labelled rain / snow / snowmelt, carried on `current`
+  // as precipKind so every card and AI prompt words it the same way.
+  const todayPrecipKind = useTodayPrecipKind({ current, stationId, history, fetchHistory });
+  const currentLabelled = useMemo(() =>
+    current ? { ...current, precipKind: todayPrecipKind } : null,
+  [current, todayPrecipKind]);
   const currentWithAQI = useMemo(() =>
-    current ? { ...current, aqi: airQuality?.current?.us_aqi ?? null } : null,
-  [current, airQuality]);
+    currentLabelled ? { ...currentLabelled, aqi: airQuality?.current?.us_aqi ?? null } : null,
+  [currentLabelled, airQuality]);
 
-  const autoTheme  = resolveAutoTheme(current);
+  const autoTheme  = resolveAutoTheme(currentLabelled);
   const activeTheme =
     mode === DISPLAY_MODES.LIGHT ? DISPLAY_MODES.LIGHT :
     mode === DISPLAY_MODES.DARK  ? DISPLAY_MODES.DARK  :
@@ -422,7 +429,7 @@ export default function App() {
               ) : (
                 <TrendsTab
                   stationId={stationId}
-                  current={current}
+                  current={currentLabelled}
                   forecast={forecast}
                   fetchHistory={fetchHistory}
                   history={history}

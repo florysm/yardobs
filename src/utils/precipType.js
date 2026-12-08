@@ -130,3 +130,10 @@ export function precipMarker(kind) {
   if (kind === 'melt') return '≈';
   return null;
 }
+
+// The rain falling now, for the theme and activity scores: a gauge filling on
+// a snowmelt day is meltwater dripping in, not rain, so it counts as none.
+// `current.precipKind` is today's label (useTodayPrecipKind).
+export function rainRateOf(current) {
+  return current?.precipKind === 'melt' ? 0 : current?.precipRate;
+}

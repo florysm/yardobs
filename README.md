@@ -56,7 +56,7 @@ The widget shows current conditions from your station (or your preview location)
 - **Severe Weather Alerts** — active NWS alerts appear as a colored banner at the top of the dashboard; tap to read the full alert text, timing, and safety instructions; refreshes every 5 minutes
 - **Activity Score** — 0–100 suitability score for 5 activities (BBQ & Smoking, Gardening, Sports & Recreation, Outdoor Leisure, Dog Walking), with a weighted factor breakdown and best time-of-day window
 - **AI Insights** — Claude-generated daily backyard briefing and per-activity narrative, cached to minimize API calls
-- **Trends** — hourly and daily charts for temperature, humidity, pressure, and precipitation across 24h / 7d / 30d ranges, with optional year-over-year overlay
+- **Trends** — hourly and daily charts for temperature, humidity, pressure, and precipitation across 24h / 7d / 30d ranges, with optional year-over-year overlay; precipitation days are labelled rain, snow or likely snowmelt, with a snowfall estimate on snow days
 - **5-day Forecast** — daily highs/lows and precipitation chance, plus an hourly scroll view grouped by day
 - **Live Radar** — animated US radar (last hour observed + 2-hour HRRR forecast) on an interactive Leaflet map with play/pause controls
 - **Air Quality** — current AQI with plain-language label (Good, Moderate, etc.)
@@ -84,6 +84,7 @@ The widget shows current conditions from your station (or your preview location)
 | Weather data | The Weather Company (TWC) PWS API | Current obs, history, 5-day forecast |
 | Hourly forecast | Open-Meteo (free, no key required) | Global hourly forecast (5 days) plus a daily block, works for any location worldwide |
 | Air quality | Open-Meteo (free, no key required) | Current AQI, PM2.5, PM10, ozone, plus 5 days of hourly AQI |
+| Precipitation type | Open-Meteo forecast + historical archive (free, no key required) | Daily rain, snowfall and snow depth, to tell rain from snow and snowmelt |
 | Weather alerts | NOAA / NWS (free, no key required) | US severe-weather alerts |
 | Sun position | SunCalc | Derives day/night from coordinates for reliable night theming |
 | Deployment | Vercel | |
@@ -133,6 +134,7 @@ yardobs/
 │   ├── hooks/
 │   │   ├── useInsight.js           # Shared AI-insight fetch + localStorage cache for the three cards
 │   │   ├── useWindowSize.js        # Window size, kept current through rotation
+│   │   ├── useTodayPrecipKind.js   # Today's gauge total labelled rain / snow / snowmelt, for the whole app
 │   │   ├── useTrendsData.js        # What the Trends tab fetches, and its loading state
 │   │   └── useWeather.js           # Data fetching, polling, caching, alert fetch
 │   ├── utils/
@@ -153,6 +155,8 @@ yardobs/
 │   │   ├── parseChangelog.js       # Changelog parser for the in-app modal
 │   │   ├── profile.js              # Profile modes (station/preview) + isExploring
 │   │   ├── placeTime.js            # The shown place's clock (Explore across time zones)
+│   │   ├── precipModel.js          # Open-Meteo daily rain, snowfall and snow depth (forecast past days + archive)
+│   │   ├── precipType.js           # Labels a gauge total rain / snow / mixed / snowmelt; snowfall estimate wording
 │   │   ├── radarFrames.js          # Radar frame URLs and times (observed + HRRR forecast), US coverage check, clutter filter
 │   │   ├── reportError.js          # Sends uncaught and boundary-caught errors to /api/client-error (5 per page load at most)
 │   │   ├── scoring.js              # Activity scoring engine (unit-testable)
@@ -256,7 +260,7 @@ Proxies weather data requests. TWC routes require the caller's own key via the `
 | `hourly-forecast` | `lat`, `lon` | Open-Meteo | — | Global hourly forecast (5 days) **plus** a `daily` block (max/min, weather code, precip probability). Works for any location worldwide. |
 | `alerts` | `lat`, `lon` | NWS | — | Active severe-weather alerts (US only; returns empty array outside NWS coverage) |
 
-Air quality isn't proxied: the browser calls Open-Meteo's air-quality API directly (see `fetchAirQuality` in `src/hooks/useWeather.js`). When TWC has no data (HTTP 204), the history routes return `{ "observations": [] }` and `current` returns a 404.
+Air quality and the rain/snow data aren't proxied: the browser calls Open-Meteo's air-quality, forecast and archive APIs directly (see `fetchAirQuality` in `src/hooks/useWeather.js` and `src/utils/precipModel.js`). When TWC has no data (HTTP 204), the history routes return `{ "observations": [] }` and `current` returns a 404.
 
 ### `POST /api/insight`
 
@@ -293,7 +297,7 @@ If YardObs is useful to you, you can support the project on [Ko-fi](https://ko-f
 ## Acknowledgments
 
 - [The Weather Company PWS API](https://docs.google.com/document/d/1eKCnKXI9xnoMGRRzOL1xPCBihNV2rOet08qpE_gArAY) — real-time personal weather station data
-- [Open-Meteo](https://open-meteo.com) — free, open-source weather forecast and air quality API
+- [Open-Meteo](https://open-meteo.com) — free, open-source weather forecast, historical weather and air quality API
 - [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/ogc/) — NOAA NEXRAD and HRRR radar tiles
 - [Stadia Maps](https://stadiamaps.com) — basemap tiles, © OpenMapTiles © OpenStreetMap contributors
 - [Anthropic Claude](https://www.anthropic.com) — AI-powered weather insights

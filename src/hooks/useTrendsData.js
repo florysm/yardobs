@@ -3,15 +3,17 @@ import { toDateStr, lastYearKey } from '../utils/dateUtils';
 import {
   RANGE_DAYS, trailingDayKeys, lastYearKeys, parseDateKey, hourlyLastYearKeys, summarize,
 } from '../utils/trends';
+import { fetchPrecipModel } from '../utils/precipModel';
 
 const EMPTY_YOY = { today: null, lastYear: null, lyRaw: [] };
 
 // Everything the Trends tab fetches, and the date keys it reads back by.
 // History itself lives in useWeather's caches (passed in as fetchers); this
 // hook decides what to request and when the chart is loading.
-export function useTrendsData({ stationId, range, metric, showYoY, fetchHistory, fetchHistoryRecent, fetchHistoryDaily }) {
+export function useTrendsData({ stationId, lat = null, lon = null, range, metric, showYoY, fetchHistory, fetchHistoryRecent, fetchHistoryDaily }) {
   const [loading, setLoading] = useState(false);
   const [yoy, setYoy] = useState(EMPTY_YOY);
+  const [precipModel, setPrecipModel] = useState({});
 
   // Keyed on the date so the lists roll over at midnight, not every render.
   const todayKey = toDateStr(new Date());
@@ -66,5 +68,19 @@ export function useTrendsData({ stationId, range, metric, showYoY, fetchHistory,
     keys.lyRainKeys.forEach(k => fetchHistoryDaily(k));
   }, [stationId, metric, keys, fetchHistoryDaily]);
 
-  return { loading, yoy, keys };
+  // The weather model's days, for labelling each gauge total rain / snow /
+  // snowmelt (precipType.js): this year's window and last year's, one call each.
+  useEffect(() => {
+    if (!stationId || !Number.isFinite(lat) || !Number.isFinite(lon)) { setPrecipModel({}); return; }
+    let cancelled = false;
+    const thisYear = [...keys.rangeKeys, ...keys.last7].sort();
+    const lastYear = [...keys.lyRainKeys, lastYearKey(keys.today)].sort();
+    Promise.all([
+      fetchPrecipModel(lat, lon, thisYear[0], todayKey, todayKey),
+      fetchPrecipModel(lat, lon, lastYear[0], lastYear[lastYear.length - 1], todayKey),
+    ]).then(([a, b]) => { if (!cancelled) setPrecipModel({ ...(b ?? {}), ...(a ?? {}) }); });
+    return () => { cancelled = true; };
+  }, [stationId, lat, lon, keys, todayKey]);
+
+  return { loading, yoy, keys, precipModel };
 }

@@ -11,6 +11,7 @@ import { placeClock, placeTimeZone } from '../utils/placeTime';
 import { fmt, fmtClockTime, aqiCategory } from '../utils/format';
 import { beaufort } from '../utils/weatherCalc';
 import { formatTempParts, formatWindParts, formatPrecipTotal, convertTemp } from '../utils/units';
+import { precipNote } from '../utils/precipType';
 import { freshness, nextLocalHour, toDateStr } from '../utils/dateUtils';
 import {
   DASHBOARD_SIZES, SIZE_LABELS, resolveDashboardSize, FIT, FIT_MIN_WIDTH, FIT_MAX_STEPS, MAX_FIT_SCALE, nextFit,
@@ -279,10 +280,11 @@ function TodaySoFar({ stationId, fetchHistory, lastUpdated, current, high, low, 
   const samples = (obs ?? [])
     .map(o => ({ minute: minuteOfDay(o.obsTimeLocal), value: convertTemp(o.imperial?.tempAvg ?? null, units) }))
     .filter(p => p.minute != null && p.value != null && !isNaN(p.value));
-  const stat = (label, value) => (
+  const stat = (label, value, note = null) => (
     <div style={{ flex: 1, minWidth: 0 }}>
       <div className="y-label" style={{ marginBottom: 2 }}>{label}</div>
       <div style={{ fontFamily: 'var(--font-mono)', fontSize: 20, color: 'var(--tp)' }}>{value}</div>
+      {note && <div style={{ fontSize: 11, color: 'var(--tm)', marginTop: 2 }}>{note}</div>}
     </div>
   );
   return (
@@ -290,7 +292,7 @@ function TodaySoFar({ stationId, fetchHistory, lastUpdated, current, high, low, 
       <div style={{ display: 'flex' }}>
         {stat('High', `${hiParts.value}${hiParts.unit}`)}
         {stat('Low', `${loParts.value}${loParts.unit}`)}
-        {stat('Rain', formatPrecipTotal(current?.precipTotal ?? null, units))}
+        {stat('Precip', formatPrecipTotal(current?.precipTotal ?? null, units), precipNote(current?.precipKind, current?.snowCm, units, { soFar: true }))}
       </div>
       {samples.length > 1 && (
         <div style={{ marginTop: 10 }}>
@@ -330,7 +332,7 @@ export default function DashboardView({
   const tz = placeTimeZone(hourlyForecast);
   const clock = placeClock(tz);
   const hours = buildHours(hourlyForecast, clock, current?.temp ?? null).slice(0, layout.hours);
-  const days = buildDays(forecast, clock.date, current?.lat ?? null).slice(0, layout.days);
+  const days = buildDays(forecast, clock.date).slice(0, layout.days);
 
   const place = isExploring(profile)
     ? profile.exploring.label

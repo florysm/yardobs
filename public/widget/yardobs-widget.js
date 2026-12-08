@@ -89,7 +89,7 @@ const CONDITIONS = {
   73: { label: 'Snow',                 symbol: 'cloud.snow.fill',       sky: 'snow' },
   75: { label: 'Heavy Snow',           symbol: 'cloud.snow.fill',       sky: 'snow' },
   77: { label: 'Flurries',             symbol: 'cloud.snow.fill',       sky: 'snow' },
-  80: { label: 'Scattered Showers',    symbol: 'cloud.sun.rain.fill',   sky: 'rain' },
+  80: { label: 'Scattered Showers',    symbol: ['cloud.sun.rain.fill', 'cloud.moon.rain.fill'], sky: 'rain' },
   81: { label: 'Showers',              symbol: 'cloud.rain.fill',       sky: 'rain' },
   82: { label: 'Heavy Rain',           symbol: 'cloud.heavyrain.fill',  sky: 'rain' },
   85: { label: 'Scattered Snow',       symbol: 'cloud.snow.fill',       sky: 'snow' },

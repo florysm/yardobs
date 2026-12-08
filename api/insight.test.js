@@ -112,6 +112,38 @@ describe('insight handlers', () => {
     expect(prompt).toContain('Reference the year-over-year difference in the final sentence.');
   });
 
+  it("daily: last year's gauge total on a freezing day isn't called rain", async () => {
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"narrative":"n","tags":[]}' }] });
+    await call({ type: 'daily', stationId: 'S1', date: '2026-12-07', period: 'morning', units: 'imperial',
+      current: { temp: 47 }, yoyHourTemp: 30,
+      yoyReadings: [{ imperial: { tempAvg: 33, tempLow: 28, precipTotal: 0.11 } }] });
+    const prompt = create.mock.calls[0][0].messages[0].content;
+    expect(prompt).toContain('; the rain gauge recorded 0.11" over the whole day, on a day cold enough for snow: call it precipitation, not rain or snow.');
+  });
+
+  it("daily: the app's snowmelt label is passed on; a bad label is ignored", async () => {
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"narrative":"n","tags":[]}' }] });
+    await call({ type: 'daily', stationId: 'S1', date: '2026-12-08', period: 'morning', units: 'imperial',
+      current: { temp: 47, precipTotal: 0.05 }, yoyHourTemp: 30, yoyPrecipKind: 'melt', todayPrecipKind: 'melt',
+      yoyReadings: [{ imperial: { tempAvg: 33, tempLow: 28, precipTotal: 0.11 } }] });
+    let prompt = create.mock.calls.at(-1)[0].messages[0].content;
+    expect(prompt).toContain('no precipitation fell that day, but the rain gauge recorded 0.11" from snow melting into it');
+    expect(prompt).toContain("Not raining now; the rain gauge has 0.05\" today, but it's likely snowmelt");
+
+    await call({ type: 'daily', stationId: 'S1', date: '2026-12-09', period: 'morning', units: 'imperial',
+      current: { temp: 47 }, yoyHourTemp: 50, yoyPrecipKind: '<script>',
+      yoyReadings: [{ imperial: { tempAvg: 50, tempLow: 45, precipTotal: 0.2 } }] });
+    prompt = create.mock.calls.at(-1)[0].messages[0].content;
+    expect(prompt).toContain('; 0.20" of rain fell that day.');
+  });
+
+  it("daily: a dry day last year says no precipitation", async () => {
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"narrative":"n","tags":[]}' }] });
+    await call({ type: 'daily', stationId: 'S1', date: '2026-11-21', period: 'afternoon', units: 'imperial',
+      current: { temp: 54 }, yoyHourTemp: 50, yoyReadings: [{ imperial: { tempAvg: 44, precipTotal: 0 } }] });
+    expect(create.mock.calls[0][0].messages[0].content).toContain('vs. this time last year; no precipitation that day.');
+  });
+
   it("daily: falls back to last year's day average, and says so", async () => {
     create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"narrative":"n","tags":[]}' }] });
     await call({ type: 'daily', stationId: 'S1', date: '2026-11-19', period: 'afternoon', units: 'imperial',
@@ -125,6 +157,24 @@ describe('insight handlers', () => {
     await call({ type: 'daily', stationId: 'S1', date: '2026-11-04', period: 'afternoon',
       current: { temp: 50, precipRate: 0, precipTotal: 0.3 }, units: 'imperial' });
     expect(create.mock.calls[0][0].messages[0].content).toContain('Not raining now; 0.30" fell earlier today');
+  });
+
+  it("daily: a snow day carries the model's snowfall estimate", async () => {
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"narrative":"n","tags":[]}' }] });
+    await call({ type: 'daily', stationId: 'SNOW1', date: '2026-12-02', period: 'afternoon', units: 'imperial',
+      current: { temp: 30, precipTotal: 0.15, precipKind: 'frozen', snowCm: 5.08 }, yoyHourTemp: 31,
+      yoyPrecipKind: 'frozen', yoySnowCm: 7.98, yoyReadings: [{ imperial: { tempAvg: 29, tempLow: 25, precipTotal: 0.3 } }] });
+    const prompt = create.mock.calls.at(-1)[0].messages[0].content;
+    expect(prompt).toContain('; snow or ice fell that day, about 3.1" of snow by the weather model\'s estimate (the rain gauge recorded 0.30"');
+    expect(prompt).toContain('snow or ice fell earlier today, about 2.0" of snow by the weather model\'s estimate');
+  });
+
+  it('activity: snowmelt in the gauge is not rain', async () => {
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
+    await call({ activity: 'run', activityLabel: 'Running', score: 70, factors: [], stationId: 'MELT1',
+      current: { temp: 38, precipRate: 0.02, precipTotal: 0.11, precipKind: 'melt' }, period: 'afternoon', units: 'imperial' });
+    const prompt = create.mock.calls.at(-1)[0].messages[0].content;
+    expect(prompt).toContain('Raining now: no (the rain gauge is collecting snowmelt, not rain), 0.11" in the rain gauge today, likely snowmelt, not precipitation');
   });
 
   it('activity: gets the outlook and the same best window the card shows', async () => {

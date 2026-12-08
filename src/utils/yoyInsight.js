@@ -1,5 +1,6 @@
 import { convertTemp, formatPrecipTotal } from './units';
 import { dayPartName } from './insightVocab';
+import { precipAmountWords, formatSnowEstimate } from './precipType';
 
 // The one-line "Today vs. One Year Ago" note on the Trends tab. Pure: the
 // clock comes in as `now`. Temperatures arrive raw imperial (°F); precipitation
@@ -32,7 +33,21 @@ export function lyObsAtHour(lyHourlyObs, hour) {
     Math.abs(obsHour(obs) - hour) < Math.abs(obsHour(best) - hour) ? obs : best, lyHourlyObs[0]);
 }
 
-export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh, lyDailyPrecip, forecastHigh, todayHigh, units, now = new Date() }) {
+// Gauge amounts in words: "0.11\" of rain", or of snow / likely snowmelt when
+// precipType.js labelled the day so. Last year's plain rain stays a bare amount.
+const isPlain = kind => !kind || kind === 'rain' || kind === 'none';
+
+export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh, lyDailyPrecip, forecastHigh, todayHigh, units, todayPrecipKind = null, lyPrecipKind = null, todaySnowCm = null, lySnowCm = null, now = new Date() }) {
+  const fmtP = p => formatPrecipTotal(p, units);
+  // On a snow day, the model's snowfall estimate rides along: "(≈3.1" of snow, est.)".
+  const snowNote = (kind, cm) => {
+    const snow = kind === 'frozen' || kind === 'mixed' ? formatSnowEstimate(cm, units) : null;
+    return snow ? ` (${snow} of snow, est.)` : '';
+  };
+  const todayAmt = p => `${fmtP(p)} ${precipAmountWords(todayPrecipKind ?? 'rain')}${snowNote(todayPrecipKind, todaySnowCm)}`;
+  const lyAmt = p => (isPlain(lyPrecipKind) ? fmtP(p) : `${fmtP(p)} ${precipAmountWords(lyPrecipKind)}${snowNote(lyPrecipKind, lySnowCm)}`);
+  // The summary line's own words carry "rain" already ("wetter"), so plain
+  // rain stays a bare amount there too.
   const hour = now.getHours();
   const phase = yoyMode(hour);
   const lyObs = lyObsAtHour(lyHourlyObs, hour);
@@ -64,9 +79,9 @@ export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh,
     }
     const todayP = todayPrecip ?? 0;
     const lyP = lyHourPrecip ?? 0;
-    if (todayP >= 0.01 && lyP >= 0.1) precipClause = `${formatPrecipTotal(todayP, units)} of rain so far vs ${formatPrecipTotal(lyP, units)} last year at this time.`;
-    else if (todayP >= 0.01) precipClause = `${formatPrecipTotal(todayP, units)} of rain already; last year was dry at this hour.`;
-    else if (lyP >= 0.1) precipClause = `Dry so far, but last year had ${formatPrecipTotal(lyP, units)} by this time.`;
+    if (todayP >= 0.01 && lyP >= 0.01) precipClause = `${todayAmt(todayP)} so far vs ${lyAmt(lyP)} last year at this time.`;
+    else if (todayP >= 0.01) precipClause = `${todayAmt(todayP)} already; last year was dry at this hour.`;
+    else if (lyP >= 0.1) precipClause = `Dry so far, but last year had ${lyAmt(lyP)} by this time.`;
 
   } else if (phase === 'building') {
     if (currentTemp == null || lyHourTemp == null) return null;
@@ -91,9 +106,9 @@ export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh,
     }
     const todayP = todayPrecip ?? 0;
     const lyP = lyHourPrecip ?? 0;
-    if (todayP >= 0.01 && lyP >= 0.1) precipClause = `${formatPrecipTotal(todayP, units)} of rain so far vs ${formatPrecipTotal(lyP, units)} last year by now.`;
-    else if (todayP >= 0.01) precipClause = `${formatPrecipTotal(todayP, units)} of rain already; last year was dry at this point.`;
-    else if (lyP >= 0.1) precipClause = `Dry so far; last year had ${formatPrecipTotal(lyP, units)} by now.`;
+    if (todayP >= 0.01 && lyP >= 0.01) precipClause = `${todayAmt(todayP)} so far vs ${lyAmt(lyP)} last year by now.`;
+    else if (todayP >= 0.01) precipClause = `${todayAmt(todayP)} already; last year was dry at this point.`;
+    else if (lyP >= 0.1) precipClause = `Dry so far; last year had ${lyAmt(lyP)} by now.`;
 
   } else if (phase === 'afternoon') {
     if (currentTemp == null) return null;
@@ -120,9 +135,9 @@ export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh,
     }
     const todayP = todayPrecip ?? 0;
     const lyP = lyHourPrecip ?? lyDailyPrecip ?? 0;
-    if (todayP >= 0.01 && lyP >= 0.1) precipClause = `${formatPrecipTotal(todayP, units)} of rain vs ${formatPrecipTotal(lyP, units)} last year by now.`;
-    else if (todayP >= 0.01) precipClause = `${formatPrecipTotal(todayP, units)} of rain so far; last year was dry at this point.`;
-    else if (lyP >= 0.1) precipClause = `Dry so far; last year had ${formatPrecipTotal(lyP, units)} by now.`;
+    if (todayP >= 0.01 && lyP >= 0.01) precipClause = `${todayAmt(todayP)} vs ${lyAmt(lyP)} last year by now.`;
+    else if (todayP >= 0.01) precipClause = `${todayAmt(todayP)} so far; last year was dry at this point.`;
+    else if (lyP >= 0.1) precipClause = `Dry so far; last year had ${lyAmt(lyP)} by now.`;
 
   } else {
     const high = todayHigh ?? currentTemp;
@@ -132,8 +147,13 @@ export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh,
     const todayP = todayPrecip ?? 0;
     const lyP = lyDailyPrecip ?? 0;
     if (todayP >= 0.1 || lyP >= 0.1) {
-      const rainDir = todayP >= lyP ? 'wetter' : 'drier';
-      precipClause = `Also ${rainDir} — ${formatPrecipTotal(todayP, units)} vs ${formatPrecipTotal(lyP, units)} last year.`;
+      // Snowmelt isn't weather, so a day with some isn't "wetter" or "drier".
+      if (todayPrecipKind === 'melt' || lyPrecipKind === 'melt') {
+        precipClause = `Rain gauge: ${todayP >= 0.01 ? todayAmt(todayP) : 'dry'} vs ${lyAmt(lyP)} last year.`;
+      } else {
+        const rainDir = todayP >= lyP ? 'wetter' : 'drier';
+        precipClause = `Also ${rainDir} — ${isPlain(todayPrecipKind) ? fmtP(todayP) : todayAmt(todayP)} vs ${lyAmt(lyP)} last year.`;
+      }
     }
   }
 

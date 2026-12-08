@@ -1,4 +1,5 @@
 import { toISODate } from './dateUtils';
+import { rainRateOf } from './precipType';
 import { sunWindows, isNightHour } from './forecastView';
 import { formatTemp, formatWind, formatPrecipRate } from './units';
 import { ACTIVITIES } from './activities';
@@ -59,13 +60,14 @@ const CRITICAL_CAP = [[0, 25], [25, 45], [50, 70], [75, 90], [100, 100]];
 //                          "unknown", not "bad".
 //
 // Precipitation scores off measured precipRate — is it raining on you right now.
+// On a snowmelt day the gauge fills with no rain falling, so that counts as dry.
 // Forecast probability is a *risk*, not a current condition, and is surfaced via
 // the rain window, the arc, and getBestWindow instead of docking today's score.
 const precipFactor = (weight, curve) => ({
   name: 'Precipitation', weight, critical: true,
-  fn:  c => pw(c.precipRate, curve),
+  fn:  c => pw(rainRateOf(c), curve),
   has: c => c.precipRate != null,
-  raw: (c, units) => (c.precipRate ?? 0) > 0
+  raw: (c, units) => (rainRateOf(c) ?? 0) > 0
     ? formatPrecipRate(c.precipRate, units)
     : (c.forecastMaxProb ?? 0) >= 20 ? `${c.forecastMaxProb}% fcst` : formatPrecipRate(0, units),
 });

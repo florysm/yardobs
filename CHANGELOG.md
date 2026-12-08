@@ -2,6 +2,25 @@
 
 All notable changes to YardObs are listed here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.17.0] - 2026-12-08
+
+### Added
+
+- Precipitation totals now say what they were (rain, snow or ice, rain and snow, or likely snowmelt from snow melting into an unheated rain gauge), and every screen and AI briefing labels a day the same way.
+- On snow days the app shows an estimated snowfall for your location, such as "≈3.1" snow (est.)", which counts up as a storm goes on.
+- The Trends tab marks snow (❄) and likely-snowmelt (≈) days on the precipitation bars and says how much of a period's total was snowmelt or snowfall.
+
+### Fixed
+
+- Forecast hours after dark no longer show a sun behind the rain cloud; night showers now show a plain rain cloud, on the iPhone widget too.
+- The AI briefing no longer calls last year's snowmelt "rain", and the year-ago note no longer says last year was dry when a little precipitation fell.
+- A rain gauge filling with snowmelt no longer switches the app to its rainy theme or lowers the activity scores.
+
+### Changed
+
+- Clear-night weather icons are back to a simple crescent moon, since the new-moon icon looked like a black dot; the Sun & Moon card still shows the phase.
+- "Rainfall" on the Trends tab and the Dashboard's "Rain" are now "Precipitation" and "Precip".
+
 ## [1.16.1] - 2026-11-24
 
 ### Changed

@@ -8,7 +8,7 @@ import { FALLBACK_ICON } from '../utils/weatherIcons';
 import { heroCondition } from '../utils/sky';
 import { lastYearKey, toDateStr } from '../utils/dateUtils';
 import { tempAtHour } from '../utils/trends';
-import { classifyPrecip, modelDay, precipTag } from '../utils/precipType';
+import { classifyPrecip, modelDay, precipNote } from '../utils/precipType';
 import { fetchPrecipModel } from '../utils/precipModel';
 import { currentDayPart } from '../utils/insightVocab';
 import { buildLookahead } from '../utils/outlook';
@@ -284,6 +284,7 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
       let yoyReadings = [];
       let yoyHourTemp = null;
       let yoyPrecipKind = null;
+      let yoySnowCm = null;
       // Today's label is worked out once for the whole app (useTodayPrecipKind).
       const todayPrecipKind = current?.precipKind ?? null;
       if (!isModelData && stationId) {
@@ -298,11 +299,12 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
         const lyDay = yoyReadings[0]?.imperial;
         if (lyDay) {
           yoyPrecipKind = classifyPrecip({ gauge: lyDay.precipTotal, low: lyDay.tempLow, hourly, model: modelDay(lyModel, lyKey) });
+          yoySnowCm = lyModel?.[lyKey]?.snowCm ?? null;
         }
       }
       return {
         type: 'daily', stationId: insightId, placeName: current?.neighborhood ?? null,
-        date: clock.date, period, current, yoyReadings, yoyHourTemp, yoyPrecipKind, todayPrecipKind,
+        date: clock.date, period, current, yoyReadings, yoyHourTemp, yoyPrecipKind, yoySnowCm, todayPrecipKind,
         // "What's it doing right now?" — only the next few hours, never the
         // whole day (that's the Forecast card's question).
         lookahead: buildLookahead(hourlyForecast, units, clock.wall),
@@ -453,7 +455,7 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
               {[
                 { label: 'Wind',     val: windLabel },
                 { label: 'Pressure', val: current ? formatPressure(current.pressure, units) : '—' },
-                { label: 'Precip',   val: current ? formatPrecipTotal(current.precipTotal, units) : '—', note: precipTag(current?.precipKind) },
+                { label: 'Precip',   val: current ? formatPrecipTotal(current.precipTotal, units) : '—', note: precipNote(current?.precipKind, current?.snowCm, units, { soFar: true }) },
               ].map(({ label, val, note }) => (
                 <div key={label} style={{ background: 'var(--glass)', padding: '10px 8px', textAlign: 'center', backdropFilter: 'blur(8px)' }}>
                   <div style={{ fontSize: 9, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--tm)' }}>{label}</div>

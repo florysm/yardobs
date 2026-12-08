@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   classifyPrecip, stationVerdict, wetBulbF, modelDay, precipAmountWords, precipTag, precipMarker,
+  formatSnowEstimate, precipNote,
 } from './precipType';
 import { parseModelDaily, precipModelUrl } from './precipModel';
 
@@ -91,5 +92,36 @@ describe('precipModel', () => {
     const json = { daily: { time: ['2025-12-07'], precipitation_sum: [0], rain_sum: [0], snowfall_sum: [0], snow_depth_max: [0.04] } };
     expect(parseModelDaily(json)).toEqual({ 20251207: { precipMm: 0, rainMm: 0, snowCm: 0, depthM: 0.04 } });
     expect(parseModelDaily({})).toBeNull();
+  });
+});
+
+describe('snowfall estimate', () => {
+  it('formats the model snowfall, skipping a trace', () => {
+    expect(formatSnowEstimate(7.98, 'imperial')).toBe('≈3.1"');
+    expect(formatSnowEstimate(7.98, 'metric')).toBe('≈8.0 cm');
+    expect(formatSnowEstimate(30, 'imperial')).toBe('≈12"');
+    expect(formatSnowEstimate(0.1, 'imperial')).toBeNull();
+    expect(formatSnowEstimate(null, 'imperial')).toBeNull();
+  });
+  it('notes it only on snow days', () => {
+    expect(precipNote('frozen', 7.98, 'imperial')).toBe('≈3.1" snow (est.)');
+    expect(precipNote('mixed', 2.54, 'imperial', { soFar: true })).toBe('rain & ≈1.0" snow so far (est.)');
+    expect(precipNote('frozen', 0, 'imperial')).toBe('snow/ice');
+    expect(precipNote('melt', 5, 'imperial')).toBe('likely snowmelt');
+    expect(precipNote('rain', 5, 'imperial')).toBeNull();
+  });
+  it("today's model values are what has fallen so far", () => {
+    const json = {
+      utc_offset_seconds: -18000,
+      daily: { time: ['2026-12-08'], precipitation_sum: [20], rain_sum: [0], snowfall_sum: [14], snow_depth_max: [0.1] },
+      hourly: {
+        time: ['2026-12-08T06:00', '2026-12-08T07:00', '2026-12-08T18:00'],
+        precipitation: [1, 2, 17], rain: [0, 0, 0], snowfall: [0.7, 1.4, 11.9],
+      },
+    };
+    // 07:30 local (12:30 UTC): the 06:00 and 07:00 hours count, tonight's doesn't.
+    const day = parseModelDaily(json, Date.UTC(2026, 11, 8, 12, 30))['20261208'];
+    expect(day).toMatchObject({ precipMm: 3, rainMm: 0, soFar: true });
+    expect(day.snowCm).toBeCloseTo(2.1);
   });
 });

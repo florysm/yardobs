@@ -14,7 +14,7 @@ import {
 } from '../utils/trends';
 import { useTrendsData } from '../hooks/useTrendsData';
 import { lastYearKey } from '../utils/dateUtils';
-import { classifyPrecip, modelDay, precipTag, precipMarker } from '../utils/precipType';
+import { classifyPrecip, modelDay, precipNote, precipMarker, formatSnowEstimate } from '../utils/precipType';
 
 const RANGES = [
   { id: '24h', label: '24h' },
@@ -116,7 +116,7 @@ function BarChart({ values, labels, lyValues = null, markers = [], lyMarkers = [
   );
 }
 
-function RainfallSummaryCard({ range, currentTotal, lyTotal, currentMelt = 0, lyMelt = 0, units }) {
+function RainfallSummaryCard({ range, currentTotal, lyTotal, currentMelt = 0, lyMelt = 0, currentSnow = null, lySnow = null, units }) {
   const delta = currentTotal != null && lyTotal != null ? currentTotal - lyTotal : null;
   const sign  = delta != null && delta >= 0 ? '+' : '';
   const deltaColor = delta == null ? 'var(--tm)'
@@ -151,6 +151,11 @@ function RainfallSummaryCard({ range, currentTotal, lyTotal, currentMelt = 0, ly
           )}
         </div>
       </div>
+      {(currentSnow || lySnow) && (
+        <div style={{ fontSize: 10, color: 'var(--tm)', marginTop: 6 }}>
+          Snowfall (model estimate): {[currentSnow && `${currentSnow}${range === '24h' ? ' so far' : ''}`, lySnow && `LY ${lySnow}`].filter(Boolean).join(' · ')}
+        </div>
+      )}
       {meltNote && (
         <div style={{ fontSize: 10, color: 'var(--tm)', marginTop: 6 }}>
           Includes {meltNote}: snow melting into the gauge, not new precipitation.
@@ -279,10 +284,15 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
   // Today's label is worked out once for the whole app (useTodayPrecipKind).
   const todayPrecipKind = current?.precipKind ?? null;
   const lyPrecipKind = lySum ? kindOf(lyKey, lySum.precipTotal, lySum.tempLow, yoy.lyRaw) : null;
-  const precipNote = [
-    precipTag(todayPrecipKind) && `Today: ${precipTag(todayPrecipKind)}`,
-    precipTag(lyPrecipKind) && `LY: ${precipTag(lyPrecipKind)}`,
-  ].filter(Boolean).join(' · ') || null;
+  const lySnowCm = modelDay(precipModel, lyKey)?.snowCm ?? null;
+  const todayNote = precipNote(todayPrecipKind, current?.snowCm, units, { soFar: true });
+  const lyNote    = precipNote(lyPrecipKind, lySnowCm, units);
+  const yoyPrecipNote = [todayNote && `Today: ${todayNote}`, lyNote && `LY: ${lyNote}`]
+    .filter(Boolean).join(' · ') || null;
+  // The model's snowfall over the period, for the totals card.
+  const snowIn = dayKeys => dayKeys.reduce((sum, k) => sum + (precipModel[k]?.snowCm ?? 0), 0);
+  const currentSnow = formatSnowEstimate(range === '24h' ? current?.snowCm ?? 0 : snowIn(rangeKeys), units);
+  const lySnow      = formatSnowEstimate(snowIn(lyRainKeys), units);
   // The 24h card's melt is today's / last year's whole gauge total, when melt.
   const currentMelt = range === '24h'
     ? (todayPrecipKind === 'melt' ? currentPrecipTotal ?? 0 : 0)
@@ -302,6 +312,8 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
     units,
     todayPrecipKind,
     lyPrecipKind,
+    todaySnowCm: current?.snowCm ?? null,
+    lySnowCm,
     now,
   });
   const hasYoy = todaySum || lySum;
@@ -316,7 +328,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
             <DeltaCell label="Current"  thisVal={current?.temp}        lastVal={lyCurrentTemp}      kind="temp"   units={units} />
             <DeltaCell label="High"     thisVal={todayDisplayHigh}     lastVal={lySum?.tempHigh}    kind="temp"   units={units} />
             <DeltaCell label="Low"      thisVal={todaySum?.tempLow}    lastVal={lySum?.tempLow}     kind="temp"   units={units} />
-            <DeltaCell label="Precip"   thisVal={current?.precipTotal} lastVal={lySum?.precipTotal} kind="precip" units={units} note={precipNote} />
+            <DeltaCell label="Precip"   thisVal={current?.precipTotal} lastVal={lySum?.precipTotal} kind="precip" units={units} note={yoyPrecipNote} />
           </div>
           {note && (
             <div style={{
@@ -514,6 +526,8 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
           lyTotal={lyPrecipTotal}
           currentMelt={currentMelt}
           lyMelt={lyMelt}
+          currentSnow={currentSnow}
+          lySnow={lySnow}
           units={units}
         />
       )}

@@ -1,6 +1,6 @@
 import { convertTemp, formatPrecipTotal } from './units';
 import { dayPartName } from './insightVocab';
-import { precipAmountWords } from './precipType';
+import { precipAmountWords, formatSnowEstimate } from './precipType';
 
 // The one-line "Today vs. One Year Ago" note on the Trends tab. Pure: the
 // clock comes in as `now`. Temperatures arrive raw imperial (°F); precipitation
@@ -37,10 +37,15 @@ export function lyObsAtHour(lyHourlyObs, hour) {
 // precipType.js labelled the day so. Last year's plain rain stays a bare amount.
 const isPlain = kind => !kind || kind === 'rain' || kind === 'none';
 
-export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh, lyDailyPrecip, forecastHigh, todayHigh, units, todayPrecipKind = null, lyPrecipKind = null, now = new Date() }) {
+export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh, lyDailyPrecip, forecastHigh, todayHigh, units, todayPrecipKind = null, lyPrecipKind = null, todaySnowCm = null, lySnowCm = null, now = new Date() }) {
   const fmtP = p => formatPrecipTotal(p, units);
-  const todayAmt = p => `${fmtP(p)} ${precipAmountWords(todayPrecipKind ?? 'rain')}`;
-  const lyAmt = p => (isPlain(lyPrecipKind) ? fmtP(p) : `${fmtP(p)} ${precipAmountWords(lyPrecipKind)}`);
+  // On a snow day, the model's snowfall estimate rides along: "(≈3.1" of snow, est.)".
+  const snowNote = (kind, cm) => {
+    const snow = kind === 'frozen' || kind === 'mixed' ? formatSnowEstimate(cm, units) : null;
+    return snow ? ` (${snow} of snow, est.)` : '';
+  };
+  const todayAmt = p => `${fmtP(p)} ${precipAmountWords(todayPrecipKind ?? 'rain')}${snowNote(todayPrecipKind, todaySnowCm)}`;
+  const lyAmt = p => (isPlain(lyPrecipKind) ? fmtP(p) : `${fmtP(p)} ${precipAmountWords(lyPrecipKind)}${snowNote(lyPrecipKind, lySnowCm)}`);
   // The summary line's own words carry "rain" already ("wetter"), so plain
   // rain stays a bare amount there too.
   const hour = now.getHours();

@@ -11,7 +11,7 @@ import { placeClock, placeTimeZone } from '../utils/placeTime';
 import { fmt, fmtClockTime, aqiCategory } from '../utils/format';
 import { beaufort } from '../utils/weatherCalc';
 import { formatTempParts, formatWindParts, formatPrecipTotal, convertTemp } from '../utils/units';
-import { precipTag } from '../utils/precipType';
+import { precipNote } from '../utils/precipType';
 import { freshness, nextLocalHour, toDateStr } from '../utils/dateUtils';
 import {
   DASHBOARD_SIZES, SIZE_LABELS, resolveDashboardSize, FIT, FIT_MIN_WIDTH, FIT_MAX_STEPS, MAX_FIT_SCALE, nextFit,
@@ -292,7 +292,7 @@ function TodaySoFar({ stationId, fetchHistory, lastUpdated, current, high, low, 
       <div style={{ display: 'flex' }}>
         {stat('High', `${hiParts.value}${hiParts.unit}`)}
         {stat('Low', `${loParts.value}${loParts.unit}`)}
-        {stat('Precip', formatPrecipTotal(current?.precipTotal ?? null, units), precipTag(current?.precipKind))}
+        {stat('Precip', formatPrecipTotal(current?.precipTotal ?? null, units), precipNote(current?.precipKind, current?.snowCm, units, { soFar: true }))}
       </div>
       {samples.length > 1 && (
         <div style={{ marginTop: 10 }}>

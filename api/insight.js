@@ -40,7 +40,7 @@ import { degreesToCompass } from '../src/utils/format.js';
 import { scoreBand, AQI_WINDOW_LABEL } from '../src/utils/insightVocab.js';
 import { aqiLine, buildSystem } from './lib/insightPersona.js';
 import { formatTemp, formatWind, formatPrecipRate, formatPrecipTotal, formatPressure, convertTemp, tempUnitLabel } from '../src/utils/units.js';
-import { PRECIP_KINDS, classifyPrecip } from '../src/utils/precipType.js';
+import { PRECIP_KINDS, classifyPrecip, formatSnowEstimate } from '../src/utils/precipType.js';
 
 const MODEL = 'claude-haiku-5-5';
 
@@ -212,7 +212,7 @@ function buildActivityCall({ activityLabel, score, factors, c, outlook, bestWind
     ? 'Raining now: no (the rain gauge is collecting snowmelt, not rain)'
     : `Raining now: ${formatPrecipRate(c?.precipRate ?? 0, units)}`;
   const totalWords = kind && kind !== 'rain' && kind !== 'none'
-    ? `${formatPrecipTotal(c?.precipTotal ?? 0, units)} in the rain gauge today, ${TAG_WORDS[kind]}`
+    ? `${formatPrecipTotal(c?.precipTotal ?? 0, units)} in the rain gauge today, ${TAG_WORDS[kind]}${kind === 'frozen' || kind === 'mixed' ? snowEstimate(snowCmOf(c?.snowCm), units) : ''}`
     : `${formatPrecipTotal(c?.precipTotal ?? 0, units)} total today`;
   const rainLine = isPreview ? rainNow : `${rainNow}, ${totalWords}`;
 
@@ -300,14 +300,17 @@ async function handleDailyInsight(req, res) {
   const kindOf = k => (PRECIP_KINDS.includes(k) ? k : null);
   const yoyPrecipKind   = kindOf(req.body?.yoyPrecipKind);
   const todayPrecipKind = kindOf(req.body?.todayPrecipKind) ?? kindOf(c?.precipKind);
+  // The weather model's snowfall (cm) for last year's date and today so far.
+  const yoySnowCm   = snowCmOf(req.body?.yoySnowCm);
+  const todaySnowCm = snowCmOf(c?.snowCm);
   const units = resolveUnits(req.body);
   const isPreview = sourceType === SOURCE_TYPES.FORECAST_MODEL;
-  const key = keyPrefix(units, isPreview) + `daily|${stationId}|${date}|${bucket(c?.temp, 2, 70)}|${period ?? 'unknown'}|${lookahead ?? 'steady'}|${yoyPrecipKind ?? '-'}|${todayPrecipKind ?? '-'}`;
+  const key = keyPrefix(units, isPreview) + `daily|${stationId}|${date}|${bucket(c?.temp, 2, 70)}|${period ?? 'unknown'}|${lookahead ?? 'steady'}|${yoyPrecipKind ?? '-'}|${todayPrecipKind ?? '-'}|${todaySnowCm != null ? Math.round(todaySnowCm) : '-'}`;
 
   return runCachedInsight(res, {
     tag: 'daily',
     key,
-    build: () => buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTemp, yoyPrecipKind, todayPrecipKind, lookahead, period, units, isPreview }),
+    build: () => buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTemp, yoyPrecipKind, todayPrecipKind, yoySnowCm, todaySnowCm, lookahead, period, units, isPreview }),
     parse: parseDaily,
   });
 }
@@ -330,11 +333,19 @@ function parseDaily(text) {
 const LAST_YEAR_PRECIP = {
   none:    () => '; no precipitation that day',
   rain:    amt => `; ${amt} of rain fell that day`,
-  frozen:  amt => `; snow or ice fell that day (the rain gauge recorded ${amt} of it as water, and under-reads snow): call it snow, not rain`,
-  mixed:   amt => `; a mix of rain and snow fell that day (the rain gauge recorded ${amt})`,
+  frozen:  (amt, snow) => `; snow or ice fell that day${snow} (the rain gauge recorded ${amt} of it as water, and under-reads snow): call it snow, not rain`,
+  mixed:   (amt, snow) => `; a mix of rain and snow fell that day${snow} (the rain gauge recorded ${amt})`,
   melt:    amt => `; no precipitation fell that day, but the rain gauge recorded ${amt} from snow melting into it: if you mention it, call it snowmelt, not rain`,
   unknown: amt => `; the rain gauge recorded ${amt} over the whole day, on a day cold enough for snow: call it precipitation, not rain or snow`,
 };
+// ", about 3.1" of snow by the weather model's estimate" — or nothing. Model
+// amounts can be off by half, so the prompt says it's an estimate.
+function snowEstimate(cm, units) {
+  const s = formatSnowEstimate(cm, units);
+  return s ? `, about ${s.slice(1)} of snow by the weather model's estimate` : '';
+}
+const snowCmOf = v => (Number.isFinite(v) && v >= 0 && v < 1000 ? v : null);
+
 const TAG_WORDS = {
   frozen:  'from snow or ice',
   mixed:   'from rain and snow',
@@ -342,13 +353,13 @@ const TAG_WORDS = {
   unknown: 'possibly snow',
 };
 const TODAY_PRECIP = {
-  frozen:  amt => `snow or ice fell earlier today (the rain gauge has ${amt} of it as water)`,
-  mixed:   amt => `rain and snow fell earlier today (${amt} in the gauge)`,
+  frozen:  (amt, snow) => `snow or ice fell earlier today${snow} (the rain gauge has ${amt} of it as water)`,
+  mixed:   (amt, snow) => `rain and snow fell earlier today${snow} (${amt} in the gauge)`,
   melt:    amt => `the rain gauge has ${amt} today, but it's likely snowmelt, not precipitation: don't call it rain`,
   unknown: amt => `${amt} of precipitation fell earlier today (cold enough that it may have been snow)`,
 };
 
-function buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTemp, yoyPrecipKind = null, todayPrecipKind = null, lookahead, period, units, isPreview }) {
+function buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTemp, yoyPrecipKind = null, todayPrecipKind = null, yoySnowCm = null, todaySnowCm = null, lookahead, period, units, isPreview }) {
   const dir = degreesToCompass(c?.windDir) || 'variable';
 
   // No year-over-year data in preview mode (no historical data available).
@@ -376,7 +387,7 @@ function buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTem
       const total = day.imperial?.precipTotal ?? 0;
       const kind = yoyPrecipKind ?? classifyPrecip({ gauge: total, low: day.imperial?.tempLow });
       const amt = formatPrecipTotal(total, units);
-      return LAST_YEAR_PRECIP[kind]?.(amt) ?? LAST_YEAR_PRECIP.unknown(amt);
+      return (LAST_YEAR_PRECIP[kind] ?? LAST_YEAR_PRECIP.unknown)(amt, snowEstimate(yoySnowCm, units));
     })();
     return `\nLast year: ${temp}${rain}.`;
   })();
@@ -389,7 +400,7 @@ function buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTem
   const rainLine = rate > 0
     ? `\n- ${todayPrecipKind === 'melt' ? 'Rain gauge filling now (likely snowmelt, not precipitation)' : 'Raining now'}: ${formatPrecipRate(rate, units)}${isPreview ? '' : `, ${formatPrecipTotal(total, units)} total today`}`
     : total > 0
-      ? `\n- Not raining now; ${TODAY_PRECIP[todayPrecipKind]?.(formatPrecipTotal(total, units)) ?? `${formatPrecipTotal(total, units)} fell earlier today`}`
+      ? `\n- Not raining now; ${TODAY_PRECIP[todayPrecipKind]?.(formatPrecipTotal(total, units), snowEstimate(todaySnowCm, units)) ?? `${formatPrecipTotal(total, units)} fell earlier today`}`
       : '';
 
   const lookaheadLine = `\n\nNext 3 hours: ${lookahead ?? 'no notable change'}`;

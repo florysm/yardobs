@@ -159,6 +159,16 @@ describe('insight handlers', () => {
     expect(create.mock.calls[0][0].messages[0].content).toContain('Not raining now; 0.30" fell earlier today');
   });
 
+  it("daily: a snow day carries the model's snowfall estimate", async () => {
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"narrative":"n","tags":[]}' }] });
+    await call({ type: 'daily', stationId: 'SNOW1', date: '2026-12-02', period: 'afternoon', units: 'imperial',
+      current: { temp: 30, precipTotal: 0.15, precipKind: 'frozen', snowCm: 5.08 }, yoyHourTemp: 31,
+      yoyPrecipKind: 'frozen', yoySnowCm: 7.98, yoyReadings: [{ imperial: { tempAvg: 29, tempLow: 25, precipTotal: 0.3 } }] });
+    const prompt = create.mock.calls.at(-1)[0].messages[0].content;
+    expect(prompt).toContain('; snow or ice fell that day, about 3.1" of snow by the weather model\'s estimate (the rain gauge recorded 0.30"');
+    expect(prompt).toContain('snow or ice fell earlier today, about 2.0" of snow by the weather model\'s estimate');
+  });
+
   it('activity: snowmelt in the gauge is not rain', async () => {
     create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
     await call({ activity: 'run', activityLabel: 'Running', score: 70, factors: [], stationId: 'MELT1',

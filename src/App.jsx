@@ -176,11 +176,12 @@ export default function App() {
   const { current, history, historyRecent, historyDaily, forecast, hourlyForecast, airQuality, alerts, isLoading, error, lastUpdated, fetchHistory, fetchHistoryRecent, fetchHistoryDaily, fetchForecast, fetchHourlyForecast, fetchAirQuality, fetchAlerts } = useWeather(profile, credentialsVersion);
 
   // Today's gauge total labelled rain / snow / snowmelt, carried on `current`
-  // as precipKind so every card and AI prompt words it the same way.
-  const todayPrecipKind = useTodayPrecipKind({ current, stationId, history, fetchHistory });
+  // as precipKind (and the model's snowfall so far as snowCm) so every card
+  // and AI prompt words it the same way.
+  const { kind: todayPrecipKind, snowCm: todaySnowCm } = useTodayPrecipKind({ current, stationId, history, fetchHistory });
   const currentLabelled = useMemo(() =>
-    current ? { ...current, precipKind: todayPrecipKind } : null,
-  [current, todayPrecipKind]);
+    current ? { ...current, precipKind: todayPrecipKind, snowCm: todaySnowCm } : null,
+  [current, todayPrecipKind, todaySnowCm]);
   const currentWithAQI = useMemo(() =>
     currentLabelled ? { ...currentLabelled, aqi: airQuality?.current?.us_aqi ?? null } : null,
   [currentLabelled, airQuality]);

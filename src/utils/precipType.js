@@ -124,6 +124,25 @@ export function precipTag(kind) {
   return TAGS[kind] ?? null;
 }
 
+// The weather model's snowfall (cm) as a rough display estimate: "≈3.1"" or
+// "≈8 cm". Model amounts can be off by half, so it's always marked "≈" and
+// "est." where shown. Null for a trace.
+export const MIN_SNOW_CM = 0.25;
+export function formatSnowEstimate(cm, units) {
+  if (!(cm >= MIN_SNOW_CM)) return null;
+  const v = units === 'metric' ? cm : cm / 2.54;
+  const shown = v < 10 ? v.toFixed(1) : String(Math.round(v));
+  return units === 'metric' ? `≈${shown} cm` : `≈${shown}"`;
+}
+
+// The short note under a gauge total: the snowfall estimate on a snow day
+// ("≈3.1" snow (est.)", "so far" for today mid-storm), else precipTag().
+export function precipNote(kind, snowCm, units, { soFar = false } = {}) {
+  const snow = kind === 'frozen' || kind === 'mixed' ? formatSnowEstimate(snowCm, units) : null;
+  if (snow) return `${kind === 'mixed' ? 'rain & ' : ''}${snow} snow${soFar ? ' so far' : ''} (est.)`;
+  return precipTag(kind);
+}
+
 // A one-character marker for a chart bar.
 export function precipMarker(kind) {
   if (kind === 'frozen' || kind === 'mixed') return '❄';

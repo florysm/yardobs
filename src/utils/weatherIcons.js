@@ -4,7 +4,7 @@ export const ICONS = {
   17:'🌨️',18:'🌧️',19:'🌫️',20:'🌫️',21:'🌫️',22:'💨',23:'💨',24:'💨',
   25:'🥶',26:'☁️',27:'☁️',28:'☁️',29:'🌙',30:'⛅',31:'🌙',32:'☀️',
   33:'🌙',34:'🌤️',35:'🌧️',36:'🌡️',37:'⛈️',38:'⛈️',39:'🌦️',40:'🌧️',
-  41:'🌨️',42:'❄️',43:'🌨️',44:'❓',45:'🌦️',46:'🌨️',47:'⛈️',
+  41:'🌨️',42:'❄️',43:'🌨️',44:'❓',45:'🌧️',46:'🌨️',47:'⛈️',
 };
 
 export const LABELS = {
@@ -22,9 +22,20 @@ export const LABELS = {
 
 export const FALLBACK_ICON = '🌡️';
 
+// The clear-night icon (TWC 29/31/33, and the sensor-only fallback).
+export const NIGHT_ICON = '🌙';
+
+// Codes like Drizzle (9) and Scattered Showers (39) have no night variant in
+// the WMO table, and their emoji has a sun in it; after dark the sun goes.
+const NIGHT_SWAP = { '🌦️': '🌧️', '🌤️': NIGHT_ICON, '⛅': NIGHT_ICON, '☀️': NIGHT_ICON };
+export function forNight(icon, isDay = 1) {
+  return isDay ? icon : (NIGHT_SWAP[icon] ?? icon);
+}
+
 // Emoji / label for a TWC iconCode, with one fallback for unknown codes.
-export function iconFor(twcCode) {
-  return ICONS[twcCode] ?? FALLBACK_ICON;
+// Pass isDay = 0 for an hour after dark so no sun shows at night.
+export function iconFor(twcCode, isDay = 1) {
+  return forNight(ICONS[twcCode] ?? FALLBACK_ICON, isDay);
 }
 export function labelFor(twcCode, fallback = null) {
   return LABELS[twcCode] ?? fallback;

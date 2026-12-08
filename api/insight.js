@@ -332,7 +332,20 @@ function buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTem
     const temp = diff !== 0
       ? `${diff > 0 ? '+' : ''}${diff}${tempUnitLabel(units)} vs. ${label}`
       : `about the same temperature as ${label}`;
-    const rain = day ? `; ${formatPrecipTotal(day.imperial?.precipTotal ?? 0, units)} of rain fell that day` : '';
+    // The station's gauge total for the whole day, not "rain": an unheated
+    // gauge also counts snow or ice melting into it, often days after it fell
+    // (a thaw after a snowy week reads as a wet day). When the day touched
+    // freezing, say so, so the model doesn't call it rain or snow.
+    const rain = (() => {
+      if (!day) return '';
+      const total = day.imperial?.precipTotal ?? 0;
+      if (total <= 0) return '; no precipitation that day';
+      const low = day.imperial?.tempLow;
+      const cold = Number.isFinite(low) && low <= 34
+        ? ` (low ${formatTemp(low, units)}, so it may have been snow or ice melting into the gauge: call it precipitation, not rain or snow)`
+        : '';
+      return `; the rain gauge measured ${formatPrecipTotal(total, units)} over the whole day${cold}`;
+    })();
     return `\nLast year: ${temp}${rain}.`;
   })();
 

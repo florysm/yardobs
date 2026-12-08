@@ -2,8 +2,7 @@
 // TWC iconCode groups and the sensor thresholds, defined once so the two can't
 // disagree. Pure and tested.
 import { THEME_IDS } from '../themes.js';
-import { iconFor, labelFor } from './weatherIcons';
-import { NIGHT_ICON, withMoonPhase } from './moon';
+import { iconFor, labelFor, forNight, NIGHT_ICON } from './weatherIcons';
 
 // TWC iconCodes by sky. (0–2 are tornado / tropical storm / hurricane.)
 export const ICON_STORMY = new Set([0, 1, 2, 3, 4, 17, 37, 38, 47]);
@@ -87,10 +86,10 @@ export function deriveFromSensors(obs) {
 
 // The hero card's { icon, label } for current conditions. A "partly cloudy"
 // model code is upgraded to Sunny in daytime when the sensors measure strong
-// sun — the same test the theme uses. A night icon shows tonight's moon phase.
-export function heroCondition(current, now = new Date()) {
+// sun — the same test the theme uses. After dark no icon shows a sun.
+export function heroCondition(current) {
   const c = baseCondition(current);
-  return c && { ...c, icon: withMoonPhase(c.icon, now, current.lat ?? null) };
+  return c && { ...c, icon: forNight(c.icon, current.isDay ?? 1) };
 }
 
 function baseCondition(current) {

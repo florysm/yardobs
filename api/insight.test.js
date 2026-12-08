@@ -108,8 +108,24 @@ describe('insight handlers', () => {
       current: { temp: 54 }, yoyHourTemp: 50.2,
       yoyReadings: [{ imperial: { tempAvg: 44, precipTotal: 0.12 } }] });
     const prompt = create.mock.calls[0][0].messages[0].content;
-    expect(prompt).toContain('Last year: +4°F vs. this time last year; 0.12" of rain fell that day.');
+    expect(prompt).toContain('Last year: +4°F vs. this time last year; the rain gauge measured 0.12" over the whole day.');
     expect(prompt).toContain('Reference the year-over-year difference in the final sentence.');
+  });
+
+  it("daily: last year's gauge total on a freezing day isn't called rain", async () => {
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"narrative":"n","tags":[]}' }] });
+    await call({ type: 'daily', stationId: 'S1', date: '2026-12-07', period: 'morning', units: 'imperial',
+      current: { temp: 47 }, yoyHourTemp: 30,
+      yoyReadings: [{ imperial: { tempAvg: 33, tempLow: 28, precipTotal: 0.11 } }] });
+    const prompt = create.mock.calls[0][0].messages[0].content;
+    expect(prompt).toContain('the rain gauge measured 0.11" over the whole day (low 28°F, so it may have been snow or ice melting into the gauge: call it precipitation, not rain or snow).');
+  });
+
+  it("daily: a dry day last year says no precipitation", async () => {
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"narrative":"n","tags":[]}' }] });
+    await call({ type: 'daily', stationId: 'S1', date: '2026-11-21', period: 'afternoon', units: 'imperial',
+      current: { temp: 54 }, yoyHourTemp: 50, yoyReadings: [{ imperial: { tempAvg: 44, precipTotal: 0 } }] });
+    expect(create.mock.calls[0][0].messages[0].content).toContain('vs. this time last year; no precipitation that day.');
   });
 
   it("daily: falls back to last year's day average, and says so", async () => {

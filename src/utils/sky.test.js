@@ -72,6 +72,11 @@ describe('heroCondition', () => {
     expect(heroCondition({ isDay: 0, iconCode: 29, uv: 7 }).label).toBe('Partly Cloudy');
     expect(heroCondition(day({ iconCode: 30, uv: 2 })).label).toBe('Partly Cloudy');
   });
+  it('shows no sun at night', () => {
+    expect(heroCondition({ isDay: 0, iconCode: 39 }).icon).toBe('🌧️');
+    expect(heroCondition({ isDay: 0, precipRate: 0.02 }).icon).toBe('🌧️');
+    expect(heroCondition({ isDay: 0, iconCode: 31 }).icon).toBe('🌙');
+  });
   it('falls back to the sensors without an iconCode, and null without data', () => {
     expect(heroCondition(day({ precipRate: 0.2 })).label).toBe('Heavy Rain');
     expect(heroCondition(null)).toBeNull();

@@ -13,6 +13,8 @@ import {
   todayPrecipFromRecent,
 } from '../utils/trends';
 import { useTrendsData } from '../hooks/useTrendsData';
+import { toDateStr, lastYearKey } from '../utils/dateUtils';
+import { classifyPrecip, modelDay, precipTag, precipMarker } from '../utils/precipType';
 
 const RANGES = [
   { id: '24h', label: '24h' },
@@ -22,7 +24,7 @@ const RANGES = [
 
 const METRICS = [
   { id: 'temp',     label: 'Temperature', domain: ['auto','auto'] },
-  { id: 'precip',   label: 'Rainfall',    domain: [0,'auto'] },
+  { id: 'precip',   label: 'Precipitation', domain: [0,'auto'] },
   { id: 'humidity', label: 'Humidity',    domain: [0, 100] },
   { id: 'pressure', label: 'Pressure',    domain: ['auto','auto'] },
 ];
@@ -58,7 +60,8 @@ const CustomTooltip = ({ active, payload, label }) => {
   );
 };
 
-function BarChart({ values, labels, lyValues = null, height = 70, units }) {
+// markers / lyMarkers: a ❄ or ≈ under a bar whose water was snow or snowmelt.
+function BarChart({ values, labels, lyValues = null, markers = [], lyMarkers = [], height = 70, units }) {
   const allVals = lyValues ? [...values, ...lyValues.filter(v => v != null)] : values;
   const max = Math.max(...allVals, 0.01);
   const barAreaH = height - 30;
@@ -100,6 +103,12 @@ function BarChart({ values, labels, lyValues = null, height = 70, units }) {
               )}
             </div>
             <div style={{ fontSize: 9, color: 'var(--tm)', fontFamily: 'var(--font-mono)' }}>{labels[i]}</div>
+            {(markers.some(Boolean) || lyMarkers.some(Boolean)) && (
+              <div style={{ fontSize: 9, lineHeight: 1, height: 9, display: 'flex', gap: 4 }}>
+                <span style={{ color: 'var(--accent)' }}>{markers[i] ?? ''}</span>
+                {ly != null && <span style={{ color: 'var(--yoy)' }}>{lyMarkers[i] ?? ''}</span>}
+              </div>
+            )}
           </div>
         );
       })}
@@ -107,16 +116,21 @@ function BarChart({ values, labels, lyValues = null, height = 70, units }) {
   );
 }
 
-function RainfallSummaryCard({ range, currentTotal, lyTotal, units }) {
+function RainfallSummaryCard({ range, currentTotal, lyTotal, currentMelt = 0, lyMelt = 0, units }) {
   const delta = currentTotal != null && lyTotal != null ? currentTotal - lyTotal : null;
   const sign  = delta != null && delta >= 0 ? '+' : '';
   const deltaColor = delta == null ? 'var(--tm)'
     : delta >  0.01 ? 'var(--delta-up)'
     : delta < -0.01 ? 'var(--delta-dn)'
     : 'var(--tm)';
-  const title = range === '24h' ? "Today's Rainfall"
-              : range === '7d'  ? '7-Day Rainfall'
-              :                   '30-Day Rainfall';
+  const title = range === '24h' ? "Today's Precipitation"
+              : range === '7d'  ? '7-Day Precipitation'
+              :                   '30-Day Precipitation';
+  // Totals are what the gauge recorded; snowmelt is in them, so say how much.
+  const meltNote = [
+    currentMelt > 0 && `${formatPrecipValue(currentMelt, units)} likely snowmelt`,
+    lyMelt > 0 && `LY ${formatPrecipValue(lyMelt, units)} likely snowmelt`,
+  ].filter(Boolean).join(' · ');
   return (
     <div className="y-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -137,13 +151,18 @@ function RainfallSummaryCard({ range, currentTotal, lyTotal, units }) {
           )}
         </div>
       </div>
+      {meltNote && (
+        <div style={{ fontSize: 10, color: 'var(--tm)', marginTop: 6 }}>
+          Includes {meltNote}: snow melting into the gauge, not new precipitation.
+        </div>
+      )}
     </div>
   );
 }
 
 // thisVal/lastVal are always raw imperial (from `current`/summarize()); this
 // component converts to display units itself so callers don't need to.
-function DeltaCell({ label, thisVal, lastVal, kind, units }) {
+function DeltaCell({ label, thisVal, lastVal, kind, units, note = null }) {
   const convert = kind === 'precip' ? convertPrecip : convertTemp;
   const digits  = kind === 'precip' ? precipDigits(units) : 0;
   const unit    = kind === 'precip' ? precipUnitLabel(units) : tempUnitLabel(units);
@@ -167,6 +186,7 @@ function DeltaCell({ label, thisVal, lastVal, kind, units }) {
       {delta != null && (
         <div style={{ fontSize: 11, marginTop: 3, fontWeight: 500, color }}>{sign}{Number(delta).toFixed(digits)}{unit}</div>
       )}
+      {note && <div style={{ fontSize: 9, marginTop: 3, color: 'var(--tm)', lineHeight: 1.3 }}>{note}</div>}
     </div>
   );
 }
@@ -178,8 +198,9 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
 
   useEffect(() => { setShowYoY(false); }, [metric, range]);
 
-  const { loading, yoy, keys } = useTrendsData({
-    stationId, range, metric, showYoY, fetchHistory, fetchHistoryRecent, fetchHistoryDaily,
+  const { loading, yoy, keys, precipModel } = useTrendsData({
+    stationId, lat: current?.lat ?? null, lon: current?.lon ?? null,
+    range, metric, showYoY, fetchHistory, fetchHistoryRecent, fetchHistoryDaily,
   });
   const { today, rangeKeys, lyRangeKeys, last7, lyRainKeys } = keys;
 
@@ -201,6 +222,21 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
         avg:  stats(metricVals).avg,
       }
     : stats(metricVals);
+
+  // What each day's gauge total was (rain, snow, snowmelt), labelled the same
+  // way as the AI briefing labels it (precipType.js).
+  const kindOf = (key, gauge, low, hourly = history?.[key] ?? null) =>
+    classifyPrecip({ gauge, low, hourly, model: modelDay(precipModel, key) });
+  const dayKind = key => {
+    const d = historyDaily[key]?.[0]?.imperial;
+    return d ? kindOf(key, d.precipTotal, d.tempLow) : null;
+  };
+  const meltIn = dayKeys => dayKeys.reduce((sum, k) => sum + (dayKind(k) === 'melt' ? dayPrecip(historyDaily, k) ?? 0 : 0), 0);
+  // A week's marker: snow outranks snowmelt.
+  const weekMarker = dayKeys => {
+    const marks = dayKeys.map(k => precipMarker(dayKind(k)));
+    return marks.includes('❄') ? '❄' : marks.includes('≈') ? '≈' : null;
+  };
 
   // Rainfall: period total and last year's, plus the bar charts (display units).
   const isPrecip = metric === 'precip';
@@ -224,6 +260,13 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
   const weeklyLyRainBars = showLyBars && range === '30d'
     ? weeklyGroups(lyRangeKeys).map(g => toDisplay(sumPrecip(historyDaily, g.keys)))
     : null;
+  const rainMarkers       = last7.map(k => precipMarker(dayKind(k)));
+  const lyRainMarkers     = lyRainBars ? lyRainKeys.map(k => precipMarker(dayKind(k))) : [];
+  const weeklyRainMarkers = weeks.map(g => weekMarker(g.keys));
+  const weeklyLyMarkers   = weeklyLyRainBars ? weeklyGroups(lyRangeKeys).map(g => weekMarker(g.keys)) : [];
+  const barMarkers   = range === '7d' ? rainMarkers : weeklyRainMarkers;
+  const barLyMarkers = range === '7d' ? lyRainMarkers : weeklyLyMarkers;
+  const hasMarkers   = [...barMarkers, ...barLyMarkers].some(Boolean);
 
   // "Today vs. One Year Ago" card.
   const now           = new Date();
@@ -232,6 +275,23 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
   const lyCurrentObs  = lyObsAtHour(yoy.lyRaw, now.getHours());
   const lyCurrentTemp = lyCurrentObs?.imperial?.tempAvg ?? lyCurrentObs?.imperial?.tempHigh ?? null;
   const forecastHighToday = forecast?.[0]?.tempMax ?? null;
+  const todayKey       = toDateStr(now);
+  const lyKey          = lastYearKey(now);
+  const todayPrecipKind = current?.precipTotal != null
+    ? kindOf(todayKey, current.precipTotal, todaySum?.tempLow ?? null)
+    : null;
+  const lyPrecipKind = lySum ? kindOf(lyKey, lySum.precipTotal, lySum.tempLow, yoy.lyRaw) : null;
+  const precipNote = [
+    precipTag(todayPrecipKind) && `Today: ${precipTag(todayPrecipKind)}`,
+    precipTag(lyPrecipKind) && `LY: ${precipTag(lyPrecipKind)}`,
+  ].filter(Boolean).join(' · ') || null;
+  // The 24h card's melt is today's / last year's whole gauge total, when melt.
+  const currentMelt = range === '24h'
+    ? (todayPrecipKind === 'melt' ? currentPrecipTotal ?? 0 : 0)
+    : toDisplay(meltIn(rangeKeys));
+  const lyMelt = !lyPrecipLoaded ? 0
+    : range === '24h' ? (dayKind(lyRainKeys[0]) === 'melt' ? lyPrecipTotal ?? 0 : 0)
+    : toDisplay(meltIn(lyRainKeys));
   const todayDisplayHigh  = todayHigh(forecastHighToday, todaySum?.tempHigh, current?.temp);
   const note = yoyInsight({
     currentTemp:   current?.temp,
@@ -242,6 +302,8 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
     forecastHigh:  forecastHighToday,
     todayHigh:     todaySum?.tempHigh,
     units,
+    todayPrecipKind,
+    lyPrecipKind,
     now,
   });
   const hasYoy = todaySum || lySum;
@@ -256,7 +318,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
             <DeltaCell label="Current"  thisVal={current?.temp}        lastVal={lyCurrentTemp}      kind="temp"   units={units} />
             <DeltaCell label="High"     thisVal={todayDisplayHigh}     lastVal={lySum?.tempHigh}    kind="temp"   units={units} />
             <DeltaCell label="Low"      thisVal={todaySum?.tempLow}    lastVal={lySum?.tempLow}     kind="temp"   units={units} />
-            <DeltaCell label="Rainfall" thisVal={current?.precipTotal} lastVal={lySum?.precipTotal} kind="precip" units={units} />
+            <DeltaCell label="Precip"   thisVal={current?.precipTotal} lastVal={lySum?.precipTotal} kind="precip" units={units} note={precipNote} />
           </div>
           {note && (
             <div style={{
@@ -381,6 +443,8 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
             values={range === '7d' ? rainBars : weeklyRainBars}
             labels={range === '7d' ? rainLabels : weeklyRainLabels}
             lyValues={range === '7d' ? lyRainBars : weeklyLyRainBars}
+            markers={barMarkers}
+            lyMarkers={barLyMarkers}
             height={160}
             units={units}
           />
@@ -423,6 +487,11 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
             </LineChart>
           </ResponsiveContainer>
         )}
+        {metric === 'precip' && range !== '24h' && !loading && hasMarkers && (
+          <div style={{ fontSize: 10, color: 'var(--tm)', marginTop: 2 }}>
+            ❄ snow or ice, counted as it melted · ≈ likely snowmelt, not new precipitation
+          </div>
+        )}
       </div>
 
       {/* Stats row */}
@@ -445,6 +514,8 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
           range={range}
           currentTotal={currentPrecipTotal}
           lyTotal={lyPrecipTotal}
+          currentMelt={currentMelt}
+          lyMelt={lyMelt}
           units={units}
         />
       )}

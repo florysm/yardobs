@@ -6,8 +6,10 @@ import { insightScope } from '../utils/insightCache';
 import { useInsight } from '../hooks/useInsight';
 import { FALLBACK_ICON } from '../utils/weatherIcons';
 import { heroCondition } from '../utils/sky';
-import { lastYearKey } from '../utils/dateUtils';
-import { tempAtHour } from '../utils/trends';
+import { lastYearKey, toDateStr } from '../utils/dateUtils';
+import { tempAtHour, summarize } from '../utils/trends';
+import { classifyPrecip, modelDay } from '../utils/precipType';
+import { fetchPrecipModel } from '../utils/precipModel';
 import { currentDayPart } from '../utils/insightVocab';
 import { buildLookahead } from '../utils/outlook';
 import { placeClock, placeTimeZone } from '../utils/placeTime';
@@ -277,17 +279,35 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
       // Forecast-model data (preview, Explore) has no station history to compare.
       // The comparison is with this hour last year (now vs. last year's whole-day
       // average read warmer every afternoon); the day's summary supplies its rain.
+      // Each gauge total also gets labelled rain / snow / snowmelt
+      // (precipType.js), the same way the Trends tab labels it.
       let yoyReadings = [];
       let yoyHourTemp = null;
+      let yoyPrecipKind = null;
+      let todayPrecipKind = null;
       if (!isModelData && stationId) {
         const lyKey = lastYearKey();
-        const [daily, hourly] = await Promise.all([fetchHistoryDaily?.(lyKey), fetchHistory?.(lyKey)]);
+        const todayKey = toDateStr(new Date());
+        const { lat, lon } = current ?? {};
+        const [daily, hourly, todayHourly, lyModel, todayModel] = await Promise.all([
+          fetchHistoryDaily?.(lyKey), fetchHistory?.(lyKey), fetchHistory?.(todayKey),
+          fetchPrecipModel(lat, lon, lyKey, lyKey, todayKey),
+          fetchPrecipModel(lat, lon, todayKey, todayKey, todayKey),
+        ]);
         yoyReadings = daily ?? [];
         yoyHourTemp = tempAtHour(hourly, clock.hour);
+        const lyDay = yoyReadings[0]?.imperial;
+        if (lyDay) {
+          yoyPrecipKind = classifyPrecip({ gauge: lyDay.precipTotal, low: lyDay.tempLow, hourly, model: modelDay(lyModel, lyKey) });
+        }
+        todayPrecipKind = classifyPrecip({
+          gauge: current?.precipTotal, low: summarize(todayHourly)?.tempLow ?? null,
+          hourly: todayHourly, model: modelDay(todayModel, todayKey),
+        });
       }
       return {
         type: 'daily', stationId: insightId, placeName: current?.neighborhood ?? null,
-        date: clock.date, period, current, yoyReadings, yoyHourTemp,
+        date: clock.date, period, current, yoyReadings, yoyHourTemp, yoyPrecipKind, todayPrecipKind,
         // "What's it doing right now?" — only the next few hours, never the
         // whole day (that's the Forecast card's question).
         lookahead: buildLookahead(hourlyForecast, units, clock.wall),

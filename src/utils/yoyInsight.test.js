@@ -68,4 +68,14 @@ describe('yoyInsight', () => {
     expect(yoyInsight({ currentTemp: 50, lyHourlyObs: [], units: 'imperial', now: at(6) })).toBeNull();
     expect(yoyInsight({ currentTemp: 50, lyHourlyObs: [], units: 'imperial', now: at(20) })).toBeNull();
   });
+
+  it('names snow and snowmelt instead of rain', () => {
+    const lyHourlyObs = [{ obsTimeLocal: '2025-12-07 06:00:00', imperial: { tempAvg: 30, precipTotal: 0.02 } }];
+    const at = new Date(2026, 11, 7, 6, 23);
+    expect(yoyInsight({ currentTemp: 47, todayPrecip: 0.11, lyHourlyObs, units: 'imperial', todayPrecipKind: 'melt', lyPrecipKind: 'frozen', now: at }))
+      .toMatch(/0\.11" of likely snowmelt so far vs 0\.02" of melted snow or ice last year at this time\./);
+    const evening = new Date(2026, 11, 7, 20, 0);
+    expect(yoyInsight({ currentTemp: 40, todayHigh: 47, lyDailyHigh: 38, todayPrecip: 0, lyDailyPrecip: 0.11, lyHourlyObs, units: 'imperial', lyPrecipKind: 'melt', now: evening }))
+      .toMatch(/Rain gauge: dry vs 0\.11" of likely snowmelt last year\.$/);
+  });
 });

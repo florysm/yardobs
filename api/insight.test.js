@@ -108,7 +108,7 @@ describe('insight handlers', () => {
       current: { temp: 54 }, yoyHourTemp: 50.2,
       yoyReadings: [{ imperial: { tempAvg: 44, precipTotal: 0.12 } }] });
     const prompt = create.mock.calls[0][0].messages[0].content;
-    expect(prompt).toContain('Last year: +4°F vs. this time last year; the rain gauge measured 0.12" over the whole day.');
+    expect(prompt).toContain('Last year: +4°F vs. this time last year; 0.12" of rain fell that day.');
     expect(prompt).toContain('Reference the year-over-year difference in the final sentence.');
   });
 
@@ -118,7 +118,23 @@ describe('insight handlers', () => {
       current: { temp: 47 }, yoyHourTemp: 30,
       yoyReadings: [{ imperial: { tempAvg: 33, tempLow: 28, precipTotal: 0.11 } }] });
     const prompt = create.mock.calls[0][0].messages[0].content;
-    expect(prompt).toContain('the rain gauge measured 0.11" over the whole day (low 28°F, so it may have been snow or ice melting into the gauge: call it precipitation, not rain or snow).');
+    expect(prompt).toContain('; the rain gauge recorded 0.11" over the whole day, on a day cold enough for snow: call it precipitation, not rain or snow.');
+  });
+
+  it("daily: the app's snowmelt label is passed on; a bad label is ignored", async () => {
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"narrative":"n","tags":[]}' }] });
+    await call({ type: 'daily', stationId: 'S1', date: '2026-12-08', period: 'morning', units: 'imperial',
+      current: { temp: 47, precipTotal: 0.05 }, yoyHourTemp: 30, yoyPrecipKind: 'melt', todayPrecipKind: 'melt',
+      yoyReadings: [{ imperial: { tempAvg: 33, tempLow: 28, precipTotal: 0.11 } }] });
+    let prompt = create.mock.calls.at(-1)[0].messages[0].content;
+    expect(prompt).toContain('no precipitation fell that day, but the rain gauge recorded 0.11" from snow melting into it');
+    expect(prompt).toContain("Not raining now; the rain gauge has 0.05\" today, but it's likely snowmelt");
+
+    await call({ type: 'daily', stationId: 'S1', date: '2026-12-09', period: 'morning', units: 'imperial',
+      current: { temp: 47 }, yoyHourTemp: 50, yoyPrecipKind: '<script>',
+      yoyReadings: [{ imperial: { tempAvg: 50, tempLow: 45, precipTotal: 0.2 } }] });
+    prompt = create.mock.calls.at(-1)[0].messages[0].content;
+    expect(prompt).toContain('; 0.20" of rain fell that day.');
   });
 
   it("daily: a dry day last year says no precipitation", async () => {

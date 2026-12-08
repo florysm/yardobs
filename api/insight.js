@@ -40,6 +40,7 @@ import { degreesToCompass } from '../src/utils/format.js';
 import { scoreBand, AQI_WINDOW_LABEL } from '../src/utils/insightVocab.js';
 import { aqiLine, buildSystem } from './lib/insightPersona.js';
 import { formatTemp, formatWind, formatPrecipRate, formatPrecipTotal, formatPressure, convertTemp, tempUnitLabel } from '../src/utils/units.js';
+import { PRECIP_KINDS, classifyPrecip } from '../src/utils/precipType.js';
 
 const MODEL = 'claude-haiku-5-5';
 
@@ -287,14 +288,20 @@ const DAILY_EXAMPLES = [
 
 async function handleDailyInsight(req, res) {
   const { stationId, placeName, date, current: c, yoyReadings, yoyHourTemp, lookahead, sourceType, period } = req.body ?? {};
+  // The client labels each gauge total with precipType.js (it has the hourly
+  // history and the weather model); anything else is dropped and worked out
+  // here from the day's summary.
+  const kindOf = k => (PRECIP_KINDS.includes(k) ? k : null);
+  const yoyPrecipKind   = kindOf(req.body?.yoyPrecipKind);
+  const todayPrecipKind = kindOf(req.body?.todayPrecipKind);
   const units = resolveUnits(req.body);
   const isPreview = sourceType === SOURCE_TYPES.FORECAST_MODEL;
-  const key = keyPrefix(units, isPreview) + `daily|${stationId}|${date}|${bucket(c?.temp, 2, 70)}|${period ?? 'unknown'}|${lookahead ?? 'steady'}`;
+  const key = keyPrefix(units, isPreview) + `daily|${stationId}|${date}|${bucket(c?.temp, 2, 70)}|${period ?? 'unknown'}|${lookahead ?? 'steady'}|${yoyPrecipKind ?? '-'}|${todayPrecipKind ?? '-'}`;
 
   return runCachedInsight(res, {
     tag: 'daily',
     key,
-    build: () => buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTemp, lookahead, period, units, isPreview }),
+    build: () => buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTemp, yoyPrecipKind, todayPrecipKind, lookahead, period, units, isPreview }),
     parse: parseDaily,
   });
 }
@@ -312,7 +319,24 @@ function parseDaily(text) {
   }
 }
 
-function buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTemp, lookahead, period, units, isPreview }) {
+// How the prompt words a gauge total of each kind (see precipType.js), so the
+// model never calls snowmelt "rain".
+const LAST_YEAR_PRECIP = {
+  none:    () => '; no precipitation that day',
+  rain:    amt => `; ${amt} of rain fell that day`,
+  frozen:  amt => `; snow or ice fell that day (the rain gauge recorded ${amt} of it as water, and under-reads snow): call it snow, not rain`,
+  mixed:   amt => `; a mix of rain and snow fell that day (the rain gauge recorded ${amt})`,
+  melt:    amt => `; no precipitation fell that day, but the rain gauge recorded ${amt} from snow melting into it: if you mention it, call it snowmelt, not rain`,
+  unknown: amt => `; the rain gauge recorded ${amt} over the whole day, on a day cold enough for snow: call it precipitation, not rain or snow`,
+};
+const TODAY_PRECIP = {
+  frozen:  amt => `snow or ice fell earlier today (the rain gauge has ${amt} of it as water)`,
+  mixed:   amt => `rain and snow fell earlier today (${amt} in the gauge)`,
+  melt:    amt => `the rain gauge has ${amt} today, but it's likely snowmelt, not precipitation: don't call it rain`,
+  unknown: amt => `${amt} of precipitation fell earlier today (cold enough that it may have been snow)`,
+};
+
+function buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTemp, yoyPrecipKind = null, todayPrecipKind = null, lookahead, period, units, isPreview }) {
   const dir = degreesToCompass(c?.windDir) || 'variable';
 
   // No year-over-year data in preview mode (no historical data available).
@@ -332,19 +356,15 @@ function buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTem
     const temp = diff !== 0
       ? `${diff > 0 ? '+' : ''}${diff}${tempUnitLabel(units)} vs. ${label}`
       : `about the same temperature as ${label}`;
-    // The station's gauge total for the whole day, not "rain": an unheated
-    // gauge also counts snow or ice melting into it, often days after it fell
-    // (a thaw after a snowy week reads as a wet day). When the day touched
-    // freezing, say so, so the model doesn't call it rain or snow.
+    // The station's gauge total for the whole day, labelled by what it was
+    // (precipType.js): an unheated gauge also counts snow melting into it,
+    // often days after it fell, so a thaw can read as a wet day.
     const rain = (() => {
       if (!day) return '';
       const total = day.imperial?.precipTotal ?? 0;
-      if (total <= 0) return '; no precipitation that day';
-      const low = day.imperial?.tempLow;
-      const cold = Number.isFinite(low) && low <= 34
-        ? ` (low ${formatTemp(low, units)}, so it may have been snow or ice melting into the gauge: call it precipitation, not rain or snow)`
-        : '';
-      return `; the rain gauge measured ${formatPrecipTotal(total, units)} over the whole day${cold}`;
+      const kind = yoyPrecipKind ?? classifyPrecip({ gauge: total, low: day.imperial?.tempLow });
+      const amt = formatPrecipTotal(total, units);
+      return LAST_YEAR_PRECIP[kind]?.(amt) ?? LAST_YEAR_PRECIP.unknown(amt);
     })();
     return `\nLast year: ${temp}${rain}.`;
   })();
@@ -355,9 +375,9 @@ function buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTem
   const rate = c?.precipRate ?? 0;
   const total = isPreview ? 0 : (c?.precipTotal ?? 0);
   const rainLine = rate > 0
-    ? `\n- Raining now: ${formatPrecipRate(rate, units)}${isPreview ? '' : `, ${formatPrecipTotal(total, units)} total today`}`
+    ? `\n- ${todayPrecipKind === 'melt' ? 'Rain gauge filling now (likely snowmelt, not precipitation)' : 'Raining now'}: ${formatPrecipRate(rate, units)}${isPreview ? '' : `, ${formatPrecipTotal(total, units)} total today`}`
     : total > 0
-      ? `\n- Not raining now; ${formatPrecipTotal(total, units)} fell earlier today`
+      ? `\n- Not raining now; ${TODAY_PRECIP[todayPrecipKind]?.(formatPrecipTotal(total, units)) ?? `${formatPrecipTotal(total, units)} fell earlier today`}`
       : '';
 
   const lookaheadLine = `\n\nNext 3 hours: ${lookahead ?? 'no notable change'}`;

@@ -9,7 +9,7 @@ Scan the codebase for tech debt and refactoring opportunities, then update `Tech
 ## Steps
 
 1. Read `TechDebt.md` in full to see what is already tracked.
-2. Spawn parallel Explore subagents (one for utilities/state, one for components/infrastructure) — give each the search targets from the relevant section below. Also list files added since `TechDebt.md`'s `Last updated` date (`git log --since=<date> --diff-filter=A --name-only -- src api`) and include them — new code is where new duplication shows up.
+2. Spawn parallel Explore subagents (one for utilities/state, one for components/infrastructure) — give each the search targets from the relevant section below. Also list files added since `TechDebt.md`'s `Last updated` date (`git log --since=<date> --diff-filter=A --name-only -- src api public tv`) and include them — new code is where new duplication shows up.
 3. For every candidate, read the relevant files to confirm the issue and count exactly how many locations are affected.
 4. Update `TechDebt.md`:
    - Add new items under the appropriate priority tier (High / Medium / Lower Priority).
@@ -31,11 +31,11 @@ Concrete duplication, inconsistency, or missing abstraction — verifiable by re
 
 ## Search targets — utilities and state
 
-These are invariants the codebase currently satisfies (re-verified 2026-11-17). Verify each still holds; any drift is new debt.
+These are invariants the codebase currently satisfies (re-verified 2026-12-15, except where marked). Verify each still holds; any drift is new debt.
 
 **Single-definition utilities:**
 
-- `fmt` and `degreesToCompass` are defined only in `src/utils/format.js`; `toDateStr` only in `src/utils/dateUtils.js`; `calcFeelsLike` only in `src/utils/weatherCalc.js` (pure, tested) — **except** `public/widget/yardobs-widget.js`, a standalone Scriptable script that can't import; its copies are expected and live in its `// PARITY:BEGIN … END` block, which `src/utils/widgetParity.test.js` evaluates against the app (WMO labels, `KEY_WARN_DAYS`, key-days math, `KMH_PER_MPH`, F→C, `calcFeelsLike`) — not duplication. Flag widget logic that copies app behavior OUTSIDE that block, or a new copy the parity test doesn't cover. Grep for any other second definition. Also flag new pure formulas inline in hooks/components instead of `src/utils/` (still inline as of 2026-11-17: `deriveFromSensors` in HeroCard; the moon helpers moved to `moon.js`, the YoY note to `yoyInsight.js` and the Trends builders to `trends.js`).
+- `fmt` and `degreesToCompass` are defined only in `src/utils/format.js`; `toDateStr` only in `src/utils/dateUtils.js`; `calcFeelsLike` only in `src/utils/weatherCalc.js` (pure, tested) — **except** `public/widget/yardobs-widget.js`, a standalone Scriptable script that can't import; its copies are expected and live in its `// PARITY:BEGIN … END` block, which `src/utils/widgetParity.test.js` evaluates against the app (WMO labels, `KEY_WARN_DAYS`, key-days math, `KMH_PER_MPH`, F→C, `calcFeelsLike`) — not duplication. Flag widget logic that copies app behavior OUTSIDE that block, or a new copy the parity test doesn't cover. Grep for any other second definition. Also flag new pure formulas inline in hooks/components instead of `src/utils/` (none known as of 2026-12-15: sensor and sky rules are in `sky.js`, moon helpers in `moon.js`, the YoY note in `yoyInsight.js`, Trends builders in `trends.js`).
 - Date helpers: `addDays`, `sameDayLastYear` and `lastYearKey` live only in `dateUtils.js` (2026-11-17). Every last-year date goes through them — flag `setFullYear(… - 1)`, `new Date(year - 1, …)`, or `addDays(…, -365/-366)` anywhere else.
 
 **localStorage keys:**
@@ -64,9 +64,9 @@ These are invariants the codebase currently satisfies (re-verified 2026-11-17). 
 **Component duplication (invariants to verify):**
 
 - Metric tiles go through the shared `MetricCard` component (`src/components/MetricCard.jsx`); flag any new hand-written label/value/unit card JSX in `NowTab.jsx`, `ForecastTab.jsx`, `TrendsTab.jsx` that duplicates it. (Holds narrowly 2026-11-17 — TrendsTab `DeltaCell`/`.y-stat` tiles and HeroCard's stat strip are near-misses.)
-- Shared visual patterns use the `.y-*` utility classes defined in `src/index.css` (`.y-card`, `.y-metric`, `.y-label`, `.y-pill`, `.y-msel`, `.y-stat`, `.y-pref-row`); flag components re-implementing these with inline styles. BROKEN 2026-11-17 — repeated inline objects (mono value ×7, tiny labels ×9, section headers ×3, API-source footer ×3, skeleton ×3, chips ×2) tracked as item 10. When counting, grep the exact style-object text; a recount is the scope update.
+- Shared visual patterns use the `.y-*` utility classes defined in `src/index.css` (`.y-card`, `.y-metric`, `.y-label`, `.y-pill`, `.y-msel`, `.y-stat`, `.y-pref-row`); flag components re-implementing these with inline styles. BROKEN (recounted 2026-12-15) — repeated inline objects tracked as item 10. When counting, grep the exact style-object text; a recount is the scope update.
 - The AI-insight flow goes through `useInsight` (`src/hooks/useInsight.js`, 2026-11-17) on the client and `runCachedInsight` in `api/insight.js` on the server. Invariants: no component fetches `/api/insight` or reads/writes insight localStorage directly (use the hook and `readInsightCache`/`writeInsightCache`); no handler calls `callModel` or writes `cache` outside `runCachedInsight`/`cacheSet`; insight keys and the `stationId` sent use `insightScope(current)`.
-- Large components: HeroCard (~465). TrendsTab dropped from ~800 to ~460 lines (2026-11-17: `useTrendsData`, `utils/trends.js`, `utils/yoyInsight.js`; most of what's left is rendering) and ForecastTab to ~370. Re-measure each scan; flag any other component crossing ~500 lines with mixed fetching + rendering.
+- Large components, measured 2026-12-15: TrendsTab 540, HeroCard 479, DashboardView 474, App 471, SettingsDrawer 420, ActivityScoreCard 383. Re-measure each scan; flag one crossing ~500 lines only when it mixes fetching or logic with rendering (TrendsTab's data lives in `useTrendsData` and its builders in `trends.js`, so most of it is rendering).
 
 **Constant arrays:**
 
@@ -91,8 +91,14 @@ These are invariants the codebase currently satisfies (re-verified 2026-11-17). 
 
 **Tests and tooling:**
 
-- Pure helpers in `src/utils/` and `api/lib/` are expected to have a sibling `*.test.js` (Vitest). Flag a non-trivial pure module (date math, scoring, parsing, prompt building) that has none — (holds 2026-11-17: every module with logic in `src/utils/` and `api/` has tests). Record only where real logic is untested, not plain data tables (`activities.js`, `themes.js`). Hooks and components have no test environment yet (Node, no DOM) — keep their logic in pure utils.
+- Pure helpers in `src/utils/` and `api/lib/` are expected to be covered by a `*.test.js` (Vitest), usually the sibling file. Flag a non-trivial pure module (date math, scoring, parsing, prompt building) that has none — (holds 2026-12-15; `forecastView.js` is tested in `placeTime.test.js` and `precipModel.js` in `precipType.test.js`, so grep for the import before flagging a missing sibling). Record only where real logic is untested, not plain data tables (`activities.js`, `themes.js`). Hooks and components have no test environment yet (Node, no DOM) — keep their logic in pure utils.
 - Dependency drift: a library pinned to a major that no longer matches its peers (e.g. Recharts 2 + `react-is@18` under React 19 — see `/bugtracker`'s library-compat targets). Record as debt if the mismatch needs a workaround convention in the code.
+
+**Phone layout vs. Dashboard (added 2026-12-15):**
+
+- `DashboardView.jsx` and the phone tabs render the same data and share `HeroCard`, `HourlyCard`/`DailyCard`, `MetricCard`, `SunMoonCard`, `forecastView.js` and `placeTime.js`. Flag logic (not layout) written twice across the two.
+- Dashboard sizes and fit constants live in `dashboardSize.js`; its 760px breakpoint must match `.dash` in `src/index.css`.
+- Precipitation classification and thresholds live only in `precipType.js`. Wording does not yet (TechDebt items 18 and 19); flag any further copy.
 
 **AI insight layer (added after 2026-07-17):**
 

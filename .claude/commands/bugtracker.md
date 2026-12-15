@@ -9,7 +9,7 @@ Scan the codebase for bugs and update `KnownBugs.md`.
 ## Steps
 
 1. Read `KnownBugs.md` to see what is already tracked.
-2. Spawn parallel Explore subagents covering the areas below — (a) hook/data layer + `api/`, (b) components/app shell, (c) `src/utils/` + any file added since the last scan (`git log --since=<Last updated date> --diff-filter=A --name-only -- src api`). Also skim `git log --since=<Last updated date>` for dependency upgrades (React, Recharts, Vite, react-leaflet) and check the library-compat targets below whenever one landed.
+2. Spawn parallel Explore subagents covering the areas below — (a) hook/data layer + `api/`, (b) components/app shell, (c) `src/utils/` + any file added since the last scan (`git log --since=<Last updated date> --diff-filter=A --name-only -- src api public tv`). Also skim `git log --since=<Last updated date>` for dependency upgrades (React, Recharts, Vite, react-leaflet) and check the library-compat targets below whenever one landed.
 3. For every candidate finding, read the relevant file to verify the bug exists before recording it.
 4. Update `KnownBugs.md`:
    - Add newly confirmed bugs not already tracked.
@@ -27,9 +27,9 @@ Scan the codebase for bugs and update `KnownBugs.md`.
 
 A concrete, verifiable defect — wrong behavior, a fetch that leaves state dangling, a date that renders wrong, a cache that returns corrupt data, or a silent failure. Not a style issue or a missing feature. Only record findings you have confirmed by reading the source file.
 
-Scope note: this app has no auth or server-side settings layer. There is no Supabase, no `useAuth`/`useUserSettings` hook, no `AuthGate`, no `api/settings.js`, and no `api/lib/supabase.js`. The TWC API key lives in client `localStorage` and is sent via the `x-twc-key` header (`src/utils/apiFetch.js`). The only serverless files are `api/weather.js`, `api/insight.js`, and `api/lib/{cors,sanitize,validate,insightPersona,rateLimit}.js`. Do not scan for auth-layer patterns.
+Scope note: this app has no auth or server-side settings layer. There is no Supabase, no `useAuth`/`useUserSettings` hook, no `AuthGate`, no `api/settings.js`, and no `api/lib/supabase.js`. The TWC API key lives in client `localStorage` and is sent via the `x-twc-key` header (`src/utils/apiFetch.js`). The serverless files are `api/weather.js`, `api/insight.js`, `api/client-error.js` (error reports → function log, nothing stored), and `api/lib/{cors,sanitize,validate,insightPersona,rateLimit}.js`. Two layouts share `App.jsx`: the phone layout (tabs) and `DashboardView.jsx`. `tv/android` is a thin WebView wrapper around the hosted app. Do not scan for auth-layer patterns.
 
-Stack: React 19, Recharts 2.15, react-leaflet 5, Vite 6, Vitest (`npm test`; tests live beside sources as `*.test.js`). A bug that a pure function in `src/utils/` or `api/lib/` already has a passing test for is usually a false positive — read the test before recording.
+Stack: React 19, Recharts 2.15, react-leaflet 5, Vite 6, Vitest (`npm test`; tests live beside sources as `*.test.js`). A bug that a pure function in `src/utils/` or `api/lib/` already has a passing test for is usually a false positive — read the test before recording. Tests are not always in the sibling file: `forecastView.js` is covered by `placeTime.test.js` and `precipModel.js` by `precipType.test.js`, so grep the function name.
 
 ## Search targets — data and API layer
 
@@ -76,6 +76,34 @@ Stack: React 19, Recharts 2.15, react-leaflet 5, Vite 6, Vitest (`npm test`; tes
 
 - Theme `body.theme-*` CSS variable blocks placed inside an `@layer base` or any `@layer` rule — Tailwind's unlayered utilities win the cascade and silently override them; blocks must remain unlayered (a comment above the blocks in `index.css` says so).
 - Recharts components must take resolved hex values from `CHART_COLORS` in `src/themes.js` (passed down as `chartColors`), not `var(--...)` strings — the resolved values are what make charts re-render with new colors on theme change. Do NOT flag `var(--...)` in fill/stroke on plain decorative inline SVG (sun arc, activity ring, etc.) — `var()` resolves fine in inline-SVG presentation attributes; that pattern is intentional and working.
+
+## Search targets — dashboard, old iPads, setup links (added 2026-12-15)
+
+- **iOS 10 Safari (iPad 4) is supported.** `vite.config.js` builds a legacy bundle, and core-js covers language features, but not DOM APIs or CSS. Flag, in anything the Dashboard, Settings or first-run screens render: flex `gap` as the only spacing, `inset:`, flex directly on a `<button>`, `aspect-ratio`, CSS `min()/max()/clamp()` with no fallback, a tap-to-close backdrop without `cursor: pointer`, and any DOM API missing from `src/polyfills.js` (`AbortController` and `ResizeObserver` are shimmed). The shimmed `AbortController` cannot cancel a fetch, so every caller must check `signal.aborted` after each await.
+- **Explore mode keeps the home `stationId`.** `profile.stationId` stays set while `isExploring(profile)`, so `history`/`historyDaily` still expose the home station's data. Anything derived from them and shown beside explored-place data needs an `isExploring` guard, not just a `stationId` check.
+- `useFitToScreen` (`DashboardView.jsx`) runs a layout effect after every render: it must settle (`FIT_MAX_STEPS`, the `same` check). `nextFit` is pure and tested in `dashboardSize.test.js`.
+- `useKeepAlive`: the daily reload must run only after a successful `HEAD /`, and the wake lock is re-requested on `visibilitychange`.
+- Setup links (`src/utils/deviceSetup.js`, `consumeDeviceLink` in `App.jsx`): a link is applied once per device (`SETUP_LINK_USED` fingerprint). The TWC key must never reach a query string, a log or an error report.
+- Error reporting (`src/utils/reportError.js` → `api/client-error.js`): capped per page load, scrubbed at the server, and must never throw.
+
+## Search targets — precipitation type (added 2026-12-15)
+
+- `classifyPrecip` in `src/utils/precipType.js` is the one rain/snow/snowmelt label. Today's is computed once by `useTodayPrecipKind` and read from `current.precipKind`; flag a screen or prompt that calls a gauge total "rain" without it.
+- Units differ by source: gauge totals are inches; model rain is mm, snowfall cm, snow depth m. Flag a comparison that mixes them.
+- Rain rate for themes and activity scores goes through `rainRateOf(current)` (melt counts as 0); flag a direct `current.precipRate` read in scoring or theme code.
+- Today's model figures must be "so far" (hourly sum up to now), never the full-day forecast.
+
+Patterns found by the 2026-12-15 scan (open items are in `KnownBugs.md`; look for repeats elsewhere):
+
+- A background refresh whose `catch` overwrites good data with an empty value (alerts).
+- Cleanup that clears a timer but not the async work the timer started (LocationSetup).
+- Stored suggestions or results acted on after their query changed (location search).
+- Upstream amounts treated as rates: check `interval` and units in an Open-Meteo `current` block.
+- `x ?? 0` on a reading that can be missing, then stated as fact ("dry", "Sunny").
+- `>=` in comparison wording, where a tie reads as "warmer" or "wetter".
+- Verified clean 2026-12-15: fetcher abort handling, insight caching end to end, rate limiter, setup-link handling of the key, radar frames, changelog parsing, widget script injection, setup summary, sparkline, moonrise/moonset.
+- Known, not recorded: `hourlyDisplayCode` softens only code 95, so 96/99 at 30–39% still show a storm; JS fits the dashboard at `>= 760` while CSS stacks at `max-width: 760px`, which overlaps at exactly 760px.
+- Needs a device to settle: whether iOS uses the SVG `apple-touch-icon`, and whether the manifest's `start_url` drops the `#setup` link on Add to Home Screen.
 
 ## Search targets — library compatibility (React 19)
 

@@ -108,7 +108,7 @@ Wait for an explicit "yes". Revise and re-show if the user wants changes. The do
    <the Co-Authored-By trailer your environment specifies>"
    ```
 
-Do **not** use `npm run release:*` — those scripts tag and push from the branch, which leaves the tag on a commit that never lands on `main` after a merge.
+Never tag from the branch (including `npm version` without `--no-git-tag-version`): the tag would sit on a commit that never lands on `main` after a merge.
 
 ### 9. Push and open the PR
 
@@ -181,6 +181,7 @@ Mechanical checks so the same diff gives the same result every run. Grep the dif
 | changes `package.json` dependencies or major versions of React, Vite, Leaflet, Tailwind, Recharts | `README.md` → **Tech Stack** table | the framework and library versions |
 | changes a third-party data or tile provider | `README.md` → **Features**, **Tech Stack**, **Acknowledgments** | which services the app depends on and credits |
 | changes the dev-server or deploy steps (`vercel.json`, scripts, CI, `.claude/launch.json` conventions) | `README.md` → **Fork and Run Locally**, **Deploy Your Own Instance** | the setup instructions |
+| changes `tv/` or `.github/workflows/tv-apk.yml` | `tv/README.md` | how the TV app is built, installed and set up |
 
 If the diff touches something that clearly belongs in the docs but no row covers it, say so in the proposal and suggest adding a row here.
 
@@ -204,7 +205,6 @@ When in doubt between patch and minor, choose minor. When in doubt between minor
 - Do not write to `CHANGELOG.md`, edit any doc, bump the version, push, or open a PR before the user confirms.
 - Do not run `/release` from `main`.
 - Do not create or push a tag from a feature branch — the Tag release workflow tags the merge commit after the merge.
-- Do not use `npm run release:*`.
 - Do not fabricate changelog entries — derive every bullet from the actual diff and commits.
 - Do not commit local-only files (for example `.claude/launch.json`, `.env`). Stage deliberately.
 - Do not modify source files (`.jsx`, `.js`, `.css`). This skill writes only `CHANGELOG.md`, the version in `package.json` / `package-lock.json`, and the documentation files named in step 5. **If a doc is wrong because the code is wrong, say so and stop** — that is a separate change.

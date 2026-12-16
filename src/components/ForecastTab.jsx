@@ -9,7 +9,7 @@ import { formatTempParts } from '../utils/units';
 import { currentDayPart } from '../utils/insightVocab';
 import { buildDayOutlook } from '../utils/outlook';
 import { aqiForDay } from '../utils/forecastNormalize';
-import { todayHigh } from '../utils/weatherCalc';
+import { todayHigh, todayLow } from '../utils/weatherCalc';
 import SunMoonCard from './SunMoonCard';
 import { SOURCE_TYPES } from '../utils/sourceTypes';
 
@@ -47,7 +47,7 @@ export function HourlyCard({ hr, units }) {
   );
 }
 
-export function DailyCard({ day, isSelected, onClick, currentTemp, todayObservedHigh, units }) {
+export function DailyCard({ day, isSelected, onClick, currentTemp, todayObservedHigh, todayObservedLow, units }) {
   return (
     <div
       className="fc-card"
@@ -68,7 +68,7 @@ export function DailyCard({ day, isSelected, onClick, currentTemp, todayObserved
         {formatTempParts(day.isToday ? todayHigh(day.tempMax, todayObservedHigh, currentTemp) : day.tempMax, units).value}°
       </div>
       <div style={{ fontSize: 11, color: 'var(--tm)', fontFamily: 'var(--font-mono)' }}>
-        {formatTempParts(day.tempMin, units).value}°
+        {formatTempParts(day.isToday ? todayLow(day.tempMin, todayObservedLow, currentTemp) : day.tempMin, units).value}°
       </div>
       {day.pop != null && (
         <div style={{ fontSize: 9, color: 'var(--accent)', marginTop: 4 }}>{day.pop}%</div>
@@ -136,7 +136,7 @@ function ForecastDayInsight({ insight, isLoading }) {
   );
 }
 
-export default function ForecastTab({ forecast, isLoading, hourlyForecast, airQuality, lat, lon, todayObservedHigh, stationId, sourceType, currentTemp, units }) {
+export default function ForecastTab({ forecast, isLoading, hourlyForecast, airQuality, lat, lon, todayObservedHigh, todayObservedLow, stationId, sourceType, currentTemp, units }) {
   const scrollRef = useRef(null);
   const groupRefs = useRef([]);
   const [activeLabel, setActiveLabel] = useState(null);
@@ -288,6 +288,7 @@ export default function ForecastTab({ forecast, isLoading, hourlyForecast, airQu
             onClick={() => setSelectedDayIndex(i)}
             currentTemp={currentTemp}
             todayObservedHigh={todayObservedHigh}
+            todayObservedLow={todayObservedLow}
             units={units}
           />
         ))}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pickMoonWindow, moonPhaseName, arcProgress } from './moon';
+import { pickMoonWindow, moonPhaseName, moonLitPath, arcProgress } from './moon';
 
 // Fixed local times on consecutive days; getTimes returns per-day rise/set.
 const at = (day, h, m = 0) => new Date(2026, 10, day, h, m);
@@ -73,5 +73,35 @@ describe('moonPhaseName', () => {
     expect(moonPhaseName(0.5)).toBe('Full Moon');
     expect(moonPhaseName(0.75)).toBe('Last Quarter');
     expect(moonPhaseName(0.97)).toBe('New Moon');
+  });
+});
+
+describe('moonLitPath', () => {
+  // Lit area and its horizontal centre, read back from the path: each half
+  // ellipse spans the full height, so its edge at height y is ±rx·√(1−y²/r²).
+  function measure(d, r) {
+    const [, , , rim, rx, , back] = /A (\S+) (\S+) 0 0 (\d) \S+ \S+ A (\S+) (\S+) 0 0 (\d)/.exec(d);
+    const rimSide  = rim === '1' ? 1 : -1;   // top → bottom, clockwise is the right
+    const backSide = back === '1' ? -1 : 1;  // bottom → top, clockwise is the left
+    const edge = rimSide * r, inner = backSide * Number(rx);
+    return { fraction: Math.abs(edge - inner) / (2 * r), side: Math.sign(edge + inner) };
+  }
+  const illuminated = phase => (1 - Math.cos(2 * Math.PI * phase)) / 2;
+
+  it('lights the fraction the card states, at every phase', () => {
+    for (let phase = 0; phase < 1; phase += 0.05) {
+      expect(measure(moonLitPath(phase, 50, 40, 9), 9).fraction, `phase ${phase}`).toBeCloseTo(illuminated(phase), 3);
+    }
+  });
+  it('lights the right side waxing and the left waning, mirrored in the south', () => {
+    expect(measure(moonLitPath(0.1, 0, 0, 9), 9).side).toBe(1);
+    expect(measure(moonLitPath(0.4, 0, 0, 9), 9).side).toBe(1);
+    expect(measure(moonLitPath(0.6, 0, 0, 9), 9).side).toBe(-1);
+    expect(measure(moonLitPath(0.9, 0, 0, 9), 9).side).toBe(-1);
+    expect(measure(moonLitPath(0.1, 0, 0, 9, true), 9).side).toBe(-1);
+    expect(measure(moonLitPath(0.1, 0, 0, 9, true), 9).fraction).toBeCloseTo(illuminated(0.1), 3);
+  });
+  it('starts at the top of the disc', () => {
+    expect(moonLitPath(0.25, 50, 40, 9)).toMatch(/^M 50 31 A 9 9 0 0 1 50 49 /);
   });
 });

@@ -1,6 +1,6 @@
 import SunCalc from 'suncalc';
 import { fmtClockTime } from '../utils/format';
-import { resolveMoonWindow, moonPhaseName, arcProgress } from '../utils/moon';
+import { resolveMoonWindow, moonPhaseName, moonLitPath, arcProgress } from '../utils/moon';
 
 // Arc geometry shared by the sun and moon cards (SVG viewBox 0 0 200 88).
 const CX = 100, CY = 84, R = 74;
@@ -76,19 +76,12 @@ function SunIcon() {
   );
 }
 
-function MoonPhaseIcon({ phase, cx, cy, r = 9 }) {
-  const offX = r * Math.cos(phase * 2 * Math.PI);
-  const isWaxing = phase < 0.5;
-  const clipX = isWaxing ? cx - r : cx;
-  const id = `moon-clip-${Math.round(phase * 1000)}`;
+function MoonPhaseIcon({ phase, southern, cx, cy, r = 9 }) {
   return (
     <g>
       <circle cx={cx} cy={cy} r={r + 3} fill="rgba(176,196,222,0.15)" />
-      <circle cx={cx} cy={cy} r={r} fill="#dce8f5" />
-      <clipPath id={id}>
-        <rect x={clipX} y={cy - r} width={r} height={r * 2} />
-      </clipPath>
-      <circle cx={cx + offX} cy={cy} r={r} fill="#1e2840" clipPath={`url(#${id})`} />
+      <circle cx={cx} cy={cy} r={r} fill="#1e2840" />
+      <path d={moonLitPath(phase, cx, cy, r, southern)} fill="#dce8f5" />
       <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(176,196,222,0.35)" strokeWidth="0.5" />
     </g>
   );
@@ -133,7 +126,7 @@ function MoonCard({ lat, lon, now, tz }) {
     <div className="y-card">
       <div className="y-label">Moon</div>
       <ArcTrack progress={progress} color={MOON_COLOR}>
-        {dot => <MoonPhaseIcon phase={illum.phase} cx={dot.x} cy={dot.y} r={9} />}
+        {dot => <MoonPhaseIcon phase={illum.phase} southern={lat < 0} cx={dot.x} cy={dot.y} r={9} />}
       </ArcTrack>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
         <TimeLabel value={riseText} caption="Moonrise" />

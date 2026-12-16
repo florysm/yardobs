@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { beaufort, calcFeelsLike, todayHigh, hourlyRate } from './weatherCalc';
+import { beaufort, calcFeelsLike, todayHigh, todayLow, hourlyRate } from './weatherCalc';
 
 describe('beaufort', () => {
   it('maps mph to scale + name', () => {
@@ -44,6 +44,15 @@ describe('todayHigh', () => {
   it('skips missing values', () => {
     expect(todayHigh(null, 65, null)).toBe(65);
     expect(todayHigh(null, null, null)).toBeNull();
+  });
+});
+
+describe('todayLow', () => {
+  it('never sits above the current reading', () => {
+    expect(todayLow(null, 45, 43)).toBe(43);
+    expect(todayLow(40, 45, 43)).toBe(40);
+    expect(todayLow(null, 45, null)).toBe(45);
+    expect(todayLow(null, null, undefined)).toBeNull();
   });
 });
 

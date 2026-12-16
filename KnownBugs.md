@@ -17,49 +17,14 @@ What goes wrong, why, and under what condition.
 
 The proxy allows 30 requests per 5 minutes per IP. Loading the app and opening Trends uses about 14, and 30 Day adds about 23 more; last year's comparison adds about 30 again. Later days get a 429 and drop out of the chart, the 30-day rain total counts them as 0, and nothing retries them. The limit is per server instance, so it won't happen every time. Not confirmed in production logs.
 
-- File: `src/hooks/useTrendsData.js:59`, `api/weather.js:11`
+- File: `src/hooks/useTrendsData.js:71`, `api/weather.js:11`
 - Impact: user-visible (missing days, low totals)
-
-**The moon icon draws the wrong phase**
-
-The dark circle is clipped to one half of the disc, so it can never make a crescent, and the waxing side is inverted: a new moon is drawn fully lit and a nearly full moon about 60% lit. The phase name and percentage beside it are right, so the card contradicts itself. Move the shape into `moon.js` with a test.
-
-- File: `src/components/SunMoonCard.jsx:79`
-- Impact: user-visible
-
-**The hero condition ignores the rain gauge when there is an icon code**
-
-`baseCondition` uses `iconCode` directly, while `resolveAutoTheme` lets the gauge overrule it. A dry gauge with a model code of Rain shows "Rain" on a cloudy theme; 0.2 in/hr with a Sunny code shows "Sunny" on a stormy theme.
-
-- File: `src/utils/sky.js:101`
-- Impact: user-visible
-
-**Trends stops updating while left open, and Low can be above Current**
-
-The "Today vs. One Year Ago" and 24-hour data load once per visit; their effects don't depend on the observation time. Current keeps updating, so on a cooling evening it can drop below the Low shown next to it. High includes the live reading; Low doesn't.
-
-- File: `src/hooks/useTrendsData.js:36` and `:54`, `src/components/TrendsTab.jsx:327`
-- Impact: user-visible
-
-**Last year's 24-hour rain line drops to zero at midnight**
-
-`fixMidnightReset` carries this year's running total across midnight, but last year's values are copied from two separate days that each restart at 0.
-
-- File: `src/utils/trends.js` (`buildHourlyRows`)
-- Impact: user-visible
 
 **Pressing Enter in search can pick a place from the previous query**
 
 Old suggestions stay until the new search returns. Type "Portland", change it to "Paris" and press Enter at once: it selects Portland.
 
 - File: `src/components/LocationSearchInput.jsx:90`
-- Impact: user-visible
-
-**The year-over-year note treats ties as warmer, wetter or "top"**
-
-`>=` comparisons give "Warmer day than last year: peaked at 75° vs 75°", "would top last year's 62°" with a 62° forecast, and "wetter" on equal totals.
-
-- File: `src/utils/yoyInsight.js:93`, `:99`, `:146`, `:155`
 - Impact: user-visible
 
 **Alert rows lose their layout on iOS 10**
@@ -122,21 +87,14 @@ The radar marker always says "Your Station", and while an insight loads the hero
 
 If alerts clear while the sheet is open, `alertsOpen` stays true, so the next alert opens the sheet without a tap.
 
-- File: `src/App.jsx:331`
+- File: `src/App.jsx:326`
 - Impact: user-visible (minor)
 
 **A damaged setup link still says "This device is set up"**
 
 The note checks only that the address starts with `#setup`, not that the link could be read.
 
-- File: `src/App.jsx:96`
-- Impact: user-visible (minor)
-
-**Trends can show "-0°C"**
-
-The Avg value and `DeltaCell` use `toFixed` directly instead of `fixed()`.
-
-- File: `src/components/TrendsTab.jsx:187`, `:190`, `:193`, `:511`
+- File: `src/App.jsx:97`
 - Impact: user-visible (minor)
 
 **Some US and Myanmar devices start in metric**

@@ -18,6 +18,7 @@ import { STORAGE_KEYS, readStored, writeStored } from './utils/storageKeys';
 import { PROFILE_MODES, isStationProfile, isPreviewProfile, isExploring } from './utils/profile';
 import { DEFAULT_ACTIVITY_ID } from './utils/activities';
 import { toDateStr } from './utils/dateUtils';
+import { summarize } from './utils/trends';
 import { detectDefaultUnits } from './utils/units';
 import { resolveAutoTheme } from './utils/sky';
 import { useTodayPrecipKind } from './hooks/useTodayPrecipKind';
@@ -275,18 +276,12 @@ export default function App() {
   }, [stationId, fetchHistoryDaily, currentObsTime]);
 
   // Null while exploring: the history is still the home station's.
-  const todayObservedHigh = useMemo(() => {
-    if (exploring) return null;
-    const obs = historyDaily[toDateStr(new Date())] ?? [];
-    const highs = obs.map(o => o.imperial?.tempHigh).filter(v => v != null);
-    return highs.length ? Math.max(...highs) : null;
-  }, [historyDaily, exploring]);
-  const todayObservedLow = useMemo(() => {
-    if (exploring) return null;
-    const obs = historyDaily[toDateStr(new Date())] ?? [];
-    const lows = obs.map(o => o.imperial?.tempLow).filter(v => v != null);
-    return lows.length ? Math.min(...lows) : null;
-  }, [historyDaily, exploring]);
+  const todayObserved = useMemo(
+    () => (exploring ? null : summarize(historyDaily[toDateStr(new Date())])),
+    [historyDaily, exploring]
+  );
+  const todayObservedHigh = todayObserved?.tempHigh ?? null;
+  const todayObservedLow  = todayObserved?.tempLow ?? null;
 
   // First-run: no profile yet — show location setup
   if (!profile) {
@@ -454,7 +449,7 @@ export default function App() {
         )}
         {activeTab === 'forecast' && (
           <ErrorBoundary>
-            <ForecastTab forecast={forecast} isLoading={isLoading} hourlyForecast={hourlyForecast} airQuality={airQuality} lat={current?.lat} lon={current?.lon} todayObservedHigh={todayObservedHigh} stationId={stationId} sourceType={current?.sourceType ?? null} currentTemp={current?.temp ?? null} units={units} />
+            <ForecastTab forecast={forecast} isLoading={isLoading} hourlyForecast={hourlyForecast} airQuality={airQuality} lat={current?.lat} lon={current?.lon} todayObservedHigh={todayObservedHigh} todayObservedLow={todayObservedLow} stationId={stationId} sourceType={current?.sourceType ?? null} currentTemp={current?.temp ?? null} units={units} />
           </ErrorBoundary>
         )}
         {activeTab === 'radar' && (

@@ -36,6 +36,8 @@ export function lyObsAtHour(lyHourlyObs, hour) {
 
 // Gauge amounts in words: "0.11\" of rain", or of snow / likely snowmelt when
 // precipType.js labelled the day so. Last year's plain rain stays a bare amount.
+// Ties are judged on the numbers shown, so "75° vs 75°" is never "warmer".
+const sameRounded = (a, b) => a != null && b != null && Math.round(a) === Math.round(b);
 const isPlain = kind => !kind || kind === 'rain' || kind === 'none';
 
 export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh, lyDailyPrecip, forecastHigh, todayHigh, units, todayPrecipKind = null, lyPrecipKind = null, todaySnowCm = null, lySnowCm = null, now = new Date() }) {
@@ -88,16 +90,17 @@ export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh,
     if (currentTemp == null || lyHourTemp == null) return null;
     const absDiff = Math.abs(Math.round(currentTemp) - Math.round(lyHourTemp));
     const dir = currentTemp >= lyHourTemp ? 'above' : 'below';
+    const sameHigh = sameRounded(forecastHigh, lyDailyHigh);
+    const fDir = sameHigh ? 'match' : forecastHigh > lyDailyHigh ? 'top' : 'fall short of';
     if (absDiff === 0) {
       if (forecastHigh != null && lyDailyHigh != null) {
-        const fDir = forecastHigh >= lyDailyHigh ? 'top' : 'fall short of';
-        lead = `Temperature is currently consistent with last year, but today's forecast high of ${Math.round(forecastHigh)}° would ${fDir} last year's ${Math.round(lyDailyHigh)}°.`;
+        const conj = sameHigh ? 'and' : 'but';
+        lead = `Temperature is currently consistent with last year, ${conj} today's forecast high of ${Math.round(forecastHigh)}° would ${fDir} last year's ${Math.round(lyDailyHigh)}°.`;
       } else {
         lead = `Temperature is currently consistent with last year.`;
       }
     } else if (forecastHigh != null && lyDailyHigh != null) {
-      const fDir = forecastHigh >= lyDailyHigh ? 'top' : 'fall short of';
-      const sameDirection = (dir === 'above' && forecastHigh >= lyDailyHigh) || (dir === 'below' && forecastHigh < lyDailyHigh);
+      const sameDirection = sameHigh || (dir === 'above' && forecastHigh >= lyDailyHigh) || (dir === 'below' && forecastHigh < lyDailyHigh);
       const conj = sameDirection ? 'and' : 'but';
       lead = `Running ${absDiff}° ${dir} last year right now, ${conj} today's forecast high of ${Math.round(forecastHigh)}° would ${fDir} last year's ${Math.round(lyDailyHigh)}°.`;
     } else if (lyDailyHigh != null) {
@@ -113,7 +116,7 @@ export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh,
 
   } else if (phase === 'afternoon') {
     if (currentTemp == null) return null;
-    if (lyDailyHigh != null && currentTemp > lyDailyHigh) {
+    if (lyDailyHigh != null && Math.round(currentTemp) > Math.round(lyDailyHigh)) {
       lead = `Already warmer than last year's high of ${Math.round(lyDailyHigh)}° — currently ${Math.round(currentTemp)}° and still climbing.`;
     } else if (lyHourTemp != null) {
       const roundedDiff = Math.round(currentTemp) - Math.round(lyHourTemp);
@@ -144,13 +147,19 @@ export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh,
     const high = todayHigh ?? currentTemp;
     if (high == null || lyDailyHigh == null) return null;
     const dir = high >= lyDailyHigh ? 'Warmer' : 'Cooler';
-    lead = `${dir} day than last year: peaked at ${Math.round(high)}° vs ${Math.round(lyDailyHigh)}° last ${dateStr}.`;
+    lead = sameRounded(high, lyDailyHigh)
+      ? `Matched last year's high: peaked at ${Math.round(high)}°, the same as last ${dateStr}.`
+      : `${dir} day than last year: peaked at ${Math.round(high)}° vs ${Math.round(lyDailyHigh)}° last ${dateStr}.`;
     const todayP = todayPrecip ?? 0;
     const lyP = lyDailyPrecip ?? 0;
     if (todayP >= 0.1 || lyP >= 0.1) {
       // Snowmelt isn't weather, so a day with some isn't "wetter" or "drier".
       if (todayPrecipKind === 'melt' || lyPrecipKind === 'melt') {
         precipClause = `Rain gauge: ${todayP >= 0.01 ? todayAmt(todayP) : 'dry'} vs ${lyAmt(lyP)} last year.`;
+      } else if (fmtP(todayP) === fmtP(lyP)) {
+        precipClause = isPlain(todayPrecipKind) && isPlain(lyPrecipKind)
+          ? `Same rainfall too — ${fmtP(todayP)} both days.`
+          : `Same amount in the gauge — ${todayAmt(todayP)} vs ${lyAmt(lyP)} last year.`;
       } else {
         const rainDir = todayP >= lyP ? 'wetter' : 'drier';
         precipClause = `Also ${rainDir} — ${isPlain(todayPrecipKind) ? fmtP(todayP) : todayAmt(todayP)} vs ${lyAmt(lyP)} last year.`;

@@ -98,6 +98,8 @@ Stack: React 19, Recharts 2.15, react-leaflet 5, Vite 6, Vitest (`npm test`; tes
 Patterns found by the 2026-12-15 scan (open items are in `KnownBugs.md`; look for repeats elsewhere):
 
 - A background refresh whose `catch` overwrites good data with an empty value (alerts, fixed 2026-12-16 with `alertsAfterError`).
+- Data loaded once per visit beside a value that keeps updating (Trends, fixed 2026-12-16: its effects depend on `obsTime`). Also check comparisons on raw values whose rounded forms are what's shown (`sameRounded` in `yoyInsight.js`).
+- A dry gauge near freezing keeping a rain or ice label is deliberate (`gaugeMayFreeze`), not a bug.
 - Cleanup that clears a timer but not the async work the timer started (LocationSetup, fixed 2026-12-16).
 - Stored suggestions or results acted on after their query changed (location search).
 - Upstream amounts treated as rates: check `interval` and units in an Open-Meteo `current` block (rain rate fixed 2026-12-16 with `hourlyRate`).

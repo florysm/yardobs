@@ -3,13 +3,17 @@
 // disagree. Pure and tested.
 import { THEME_IDS } from '../themes.js';
 import { ICONS, LABELS, iconFor, labelFor, forNight, NIGHT_ICON } from './weatherIcons';
-import { fallingNow, rainRateOf } from './precipType';
+import { fallingNow, gaugeMayFreeze, precipKindOfCode, rainRateOf } from './precipType';
 
 // TWC iconCodes by sky. (0–2 are tornado / tropical storm / hurricane.)
 export const ICON_STORMY = new Set([0, 1, 2, 3, 4, 17, 37, 38, 47]);
 export const ICON_RAINY  = new Set([5, 6, 8, 9, 10, 11, 12, 35, 39, 40, 45]);
 export const ICON_CLOUDY = new Set([7, 13, 14, 15, 16, 18, 19, 20, 21, 22, 25, 26, 27, 28, 41, 42, 43, 46]);
 export const ICON_PARTLY = new Set([23, 24, 29, 30]);
+
+// Freezing drizzle and freezing rain: the station's temperature can't tell these
+// from snow, so a filling gauge never relabels them.
+const ICON_FREEZING = new Set([8, 10]);
 
 export const SKY = {
   HEAVY_RAIN_RATE: 0.1,  // in/hr — above this, measured rain is heavy
@@ -92,15 +96,40 @@ export function deriveFromSensors(obs) {
 
 // The hero card's { icon, label } for current conditions. A "partly cloudy"
 // model code is upgraded to Sunny in daytime when the sensors measure strong
-// sun — the same test the theme uses. After dark no icon shows a sun.
+// sun, and the rain gauge can overrule the code: the same tests the theme uses. After dark no icon shows a sun.
 export function heroCondition(current) {
   const c = baseCondition(current);
   return c && { ...c, icon: forNight(c.icon, current.isDay ?? 1) };
 }
 
+// The condition when the rain gauge contradicts the model's code, else null. The
+// same order as resolveAutoTheme, so the label and the theme agree. Where the
+// two agree the code's label stays: "Drizzle" says more than "Light Rain".
+function gaugeOverrule(current) {
+  // No gauge, or today's label isn't in yet to tell rain from snowmelt.
+  if (current.precipRate == null || current.precipPending) return null;
+  const { iconCode } = current;
+  const codeKind = precipKindOfCode(iconCode);
+
+  if (rainRateOf(current) > 0) {
+    if (codeKind == null) return deriveFromSensors(current);
+    const falling = fallingNow(current);
+    const opposed = (codeKind === 'rain' && falling === 'frozen') || (codeKind === 'frozen' && falling === 'rain');
+    return opposed && !ICON_FREEZING.has(iconCode) ? deriveFromSensors(current) : null;
+  }
+
+  const saysRain = codeKind === 'rain' || codeKind === 'mixed';
+  if (!saysRain || gaugeMayFreeze(current)) return null;
+  return (current.isDay ?? 1) && isStrongSun(current.uv, current.solar)
+    ? { icon: '☀️', label: 'Sunny' }
+    : { icon: iconFor(26), label: labelFor(26) }; // Cloudy
+}
+
 function baseCondition(current) {
   if (!current) return null;
   if (current.iconCode == null) return deriveFromSensors(current);
+  const measured = gaugeOverrule(current);
+  if (measured) return measured;
   if (ICON_PARTLY.has(current.iconCode) && (current.isDay ?? 1) && isStrongSun(current.uv, current.solar)) {
     return { icon: '☀️', label: 'Sunny' };
   }

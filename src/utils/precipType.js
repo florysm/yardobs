@@ -212,6 +212,13 @@ export function fallingNow(current) {
   return kind === 'rain' || isSnowKind(kind) ? kind : 'unknown';
 }
 
+// Near or below freezing a gauge can sit at zero while snow or ice piles up in
+// it, so a dry reading proves nothing. False without a temperature.
+export function gaugeMayFreeze(current) {
+  const tw = wetBulbF(current?.temp, current?.dewPoint);
+  return tw != null && tw < RAIN_WETBULB_F;
+}
+
 // The precipitation falling now, for the theme and activity scores: a gauge
 // filling with snowmelt counts as none. Until today's label is in
 // (current.precipPending), a filling gauge counts only in air too warm for melt.

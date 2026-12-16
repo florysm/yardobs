@@ -59,6 +59,17 @@ describe('yoyInsight', () => {
     expect(note).toBe('Warmer day than last year: peaked at 66° vs 62° last November 17. Also wetter — 0.50" vs 0.30" last year.');
   });
 
+  it('ties on the numbers shown are ties', () => {
+    expect(yoyInsight({ ...base, currentTemp: 50, todayHigh: 62.4, todayPrecip: 0.3, now: at(20) }))
+      .toBe("Matched last year's high: peaked at 62°, the same as last November 17. Same rainfall too — 0.30\" both days.");
+    expect(yoyInsight({ ...base, currentTemp: 44, forecastHigh: 61.8, now: at(9) }))
+      .toBe("Running 4° below last year right now, and today's forecast high of 62° would match last year's 62°.");
+    expect(yoyInsight({ ...base, currentTemp: 48, forecastHigh: 62, now: at(9) })).toMatch(/last year, and today's forecast high of 62° would match/);
+    expect(yoyInsight({ ...base, currentTemp: 62.3, now: at(14) })).not.toMatch(/^Already warmer/);
+    expect(yoyInsight({ ...base, currentTemp: 30, todayHigh: 33, todayPrecip: 0.3, todayPrecipKind: 'frozen', now: at(20) }))
+      .toMatch(/Same amount in the gauge — 0\.30" of melted snow or ice vs 0\.30" last year\.$/);
+  });
+
   it('converts temperatures and rain for metric', () => {
     const note = yoyInsight({ ...base, units: 'metric', currentTemp: 50, todayHigh: 66, todayPrecip: 0.5, now: at(20) });
     expect(note).toBe('Warmer day than last year: peaked at 19° vs 17° last November 17. Also wetter — 12.7 mm vs 7.6 mm last year.');

@@ -49,6 +49,10 @@ describe('fixMidnightReset / stats / summarize', () => {
     const rows = [{ precip: 0.2 }, { precip: 0.3 }, { precip: 0 }, { precip: 0.1 }];
     expect(fixMidnightReset(rows).map(r => r.precip)).toEqual([0.2, 0.3, 0.3, 0.4]);
   });
+  it('sees the reset past an hour with no reading, and carries any field', () => {
+    const rows = [{ ly_precip: 0.3 }, { ly_precip: null }, { ly_precip: 0 }, { ly_precip: 0.1 }];
+    expect(fixMidnightReset(rows, 'ly_precip').map(r => r.ly_precip)).toEqual([0.3, null, 0.3, 0.4]);
+  });
   it('ignores nulls', () => {
     expect(stats([3, null, 1, 2])).toEqual({ high: 3, low: 1, avg: 2 });
     expect(stats([null])).toEqual({ high: null, low: null, avg: null });
@@ -71,6 +75,19 @@ describe('buildHourlyRows', () => {
     };
     const rows = buildHourlyRows({ historyRecent, history, metric: 'temp', units: 'imperial', today });
     expect(rows.map(r => [r.time, r.temp, r.ly_temp])).toEqual([['23:00', 50, 41], ['09:00', 55, 45]]);
+  });
+});
+
+describe("buildHourlyRows, last year's rain", () => {
+  it('carries the total across midnight, as this year does', () => {
+    const historyRecent = [hourly('2026-11-16 23:00:00', 50, 0.2), hourly('2026-11-17 00:00:00', 50, 0), hourly('2026-11-17 09:00:00', 50, 0.1)];
+    const history = {
+      '20251116': [hourly('2025-11-16 23:00:00', 41, 0.5)],
+      '20251117': [hourly('2025-11-17 00:00:00', 41, 0), hourly('2025-11-17 09:00:00', 45, 0.25)],
+    };
+    const rows = buildHourlyRows({ historyRecent, history, metric: 'precip', units: 'imperial', today });
+    expect(rows.map(r => r.ly_precip)).toEqual([0.5, 0.5, 0.75]);
+    expect(rows[2].precip).toBeCloseTo(0.3);
   });
 });
 

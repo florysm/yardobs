@@ -2,11 +2,11 @@ import { useState, useEffect } from 'react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
-import { fmtTimeTick } from '../utils/format';
+import { fixed, fmtTimeTick } from '../utils/format';
 import {
   UNITS, convertTemp, convertPrecip, tempUnitLabel, precipDigits, precipUnitLabel, formatPrecipValue,
 } from '../utils/units';
-import { todayHigh } from '../utils/weatherCalc';
+import { todayHigh, todayLow } from '../utils/weatherCalc';
 import { yoyInsight, lyObsAtHour } from '../utils/yoyInsight';
 import {
   stats, buildHourlyRows, buildDailyRows, dayPrecip, sumPrecip, weeklyGroups, weekdayLabel,
@@ -184,13 +184,13 @@ function DeltaCell({ label, thisVal, lastVal, kind, units, note = null }) {
     <div style={{ textAlign: 'center', padding: '6px 4px' }}>
       <div style={{ fontSize: 9, color: 'var(--tm)', textTransform: 'uppercase', letterSpacing: 1 }}>{label}</div>
       <div style={{ fontFamily: 'var(--font-mono)', fontSize: 14, color: 'var(--tp)', marginTop: 3, fontWeight: 500 }}>
-        {cThis != null ? `${cThis.toFixed(digits)}${unit}` : '—'}
+        {cThis != null ? `${fixed(cThis, digits)}${unit}` : '—'}
       </div>
       <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--tm)', marginTop: 1 }}>
-        {cLast != null ? `LY: ${cLast.toFixed(digits)}${unit}` : ''}
+        {cLast != null ? `LY: ${fixed(cLast, digits)}${unit}` : ''}
       </div>
       {delta != null && (
-        <div style={{ fontSize: 11, marginTop: 3, fontWeight: 500, color }}>{sign}{Number(delta).toFixed(digits)}{unit}</div>
+        <div style={{ fontSize: 11, marginTop: 3, fontWeight: 500, color }}>{sign}{fixed(delta, digits)}{unit}</div>
       )}
       {note && <div style={{ fontSize: 9, marginTop: 3, color: 'var(--tm)', lineHeight: 1.3 }}>{note}</div>}
     </div>
@@ -205,7 +205,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
   useEffect(() => { setShowYoY(false); }, [metric, range]);
 
   const { loading, yoy, keys, precipModel } = useTrendsData({
-    stationId, lat: current?.lat ?? null, lon: current?.lon ?? null,
+    stationId, lat: current?.lat ?? null, lon: current?.lon ?? null, obsTime: current?.obsTimeLocal ?? null,
     range, metric, showYoY, fetchHistory, fetchHistoryRecent, fetchHistoryDaily,
   });
   const { today, rangeKeys, lyRangeKeys, last7, lyRainKeys } = keys;
@@ -298,6 +298,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
     : range === '24h' ? (dayKind(lyRainKeys[0]) === 'melt' ? lyPrecipTotal ?? 0 : 0)
     : toDisplay(meltIn(lyRainKeys));
   const todayDisplayHigh  = todayHigh(forecastHighToday, todaySum?.tempHigh, current?.temp);
+  const todayDisplayLow   = todayLow(null, todaySum?.tempLow, current?.temp);
   const note = yoyInsight({
     currentTemp:   current?.temp,
     todayPrecip:   current?.precipTotal,
@@ -305,7 +306,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
     lyDailyHigh:   lySum?.tempHigh,
     lyDailyPrecip: lySum?.precipTotal,
     forecastHigh:  forecastHighToday,
-    todayHigh:     todaySum?.tempHigh,
+    todayHigh:     todayHigh(null, todaySum?.tempHigh, current?.temp),
     units,
     todayPrecipKind,
     lyPrecipKind,
@@ -324,7 +325,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8 }}>
             <DeltaCell label="Current"  thisVal={current?.temp}        lastVal={lyCurrentTemp}      kind="temp"   units={units} />
             <DeltaCell label="High"     thisVal={todayDisplayHigh}     lastVal={lySum?.tempHigh}    kind="temp"   units={units} />
-            <DeltaCell label="Low"      thisVal={todaySum?.tempLow}    lastVal={lySum?.tempLow}     kind="temp"   units={units} />
+            <DeltaCell label="Low"      thisVal={todayDisplayLow}      lastVal={lySum?.tempLow}     kind="temp"   units={units} />
             <DeltaCell label="Precip"   thisVal={current?.precipTotal} lastVal={lySum?.precipTotal} kind="precip" units={units} note={yoyPrecipNote} />
           </div>
           {note && (
@@ -508,7 +509,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
             <div key={label} className="y-stat">
               <div style={{ fontSize: 9, color: 'var(--tm)', letterSpacing: 1, textTransform: 'uppercase' }}>{label}</div>
               <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--tp)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>
-                {val != null ? `${val.toFixed(digits)}${unit}` : '—'}
+                {val != null ? `${fixed(val, digits)}${unit}` : '—'}
               </div>
             </div>
           ))}

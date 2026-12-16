@@ -444,7 +444,7 @@ export default function DashboardView({
               )}
             </div>
 
-            {layout.today && stationId && (
+            {layout.today && stationId && !isExploring(profile) && (
               <div className="dash-section">
                 <SectionTitle>Today so far</SectionTitle>
                 <Optional><TodaySoFar

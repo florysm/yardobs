@@ -1,6 +1,6 @@
 # Known Bugs
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 <!-- Run /bugtracker to populate this file. Run /bugfixer to fix one item. -->
 
@@ -12,34 +12,6 @@ What goes wrong, why, and under what condition.
 - File: `path/to/file.jsx:lineNumber`
 - Impact: [user-visible / data loss / silent failure / crash]
 -->
-
-**A failed alerts refresh hides active severe-weather alerts**
-
-Any error other than a cancelled request sets alerts to `[]`. If an alert is showing and one refresh fails (Wi-Fi drop, 429, NWS 5xx, timeout), the alert bar and sheet disappear as if the alert ended. `[]` isn't null, so App's `alerts == null` retry doesn't run; they return at the next good poll (about 5 minutes). Only a 4xx means "outside NWS coverage", and a 429 is not that; `apiFetch` sets `err.status`, so the cases can be told apart.
-
-- File: `src/hooks/useWeather.js:372`
-- Impact: user-visible / silent failure
-
-**Explore shows the home station's high for the explored place**
-
-`stationId` stays set while exploring, so `historyDaily` still returns the home station's day. `todayObservedHigh` / `todayObservedLow` are passed on with no `isExploring` check, and `todayHigh()` takes the largest value. Home reached 75°, the explored place 20°: its "Today" card shows 75°. The Detailed dashboard's "Today so far" card has the same gap.
-
-- File: `src/App.jsx:273`, `src/components/ForecastTab.jsx:68`, `src/components/DashboardView.jsx:262` and `:447`
-- Impact: user-visible (wrong temperature)
-
-**Old readings stay under the new place's name when a switch fails**
-
-The reset effect clears the forecast, air quality and alerts but not `current`. After switching station or place, the previous readings show under the new name until the first reply. If that request fails they stay there, beside the error banner.
-
-- File: `src/hooks/useWeather.js` (reset effect on `dataSourceKey`)
-- Impact: user-visible (wrong readings)
-
-**A late location reply overwrites a station set up from a pasted link**
-
-The cleanup clears only the 500 ms timer, not the position request or reverse geocode already running. On first run, allow location, then paste a setup link before the lookup ends: the late callback saves a preview profile over the new station profile.
-
-- File: `src/components/LocationSetup.jsx:16`
-- Impact: data loss (saved station)
 
 **Tonight's forecast snow labels this morning's rain "snowmelt"**
 
@@ -69,13 +41,6 @@ Only `melt` is special-cased. When the rate is above 0 and the kind is `frozen` 
 - File: `src/utils/outlook.js:33`, `src/utils/insightVocab.js:103`
 - Impact: user-visible (AI text)
 
-**Preview and Explore show about a quarter of the real rain rate**
-
-Open-Meteo's `current.precipitation` is the last 15 minutes' amount (`interval: 900`), not inches per hour as the code comment says. Checked live 2026-12-15: it matched the 15-minute series in six rainy places. Heavy rain misses the 0.1 in/hr stormy threshold and activity scores come out too high. Fix: scale by `3600 / interval`.
-
-- File: `src/hooks/useWeather.js:203`
-- Impact: user-visible (wrong rate, theme and scores)
-
 **Trends "30 Day" can exceed the app's own request limit**
 
 The proxy allows 30 requests per 5 minutes per IP. Loading the app and opening Trends uses about 14, and 30 Day adds about 23 more; last year's comparison adds about 30 again. Later days get a 429 and drop out of the chart, the 30-day rain total counts them as 0, and nothing retries them. The limit is per server instance, so it won't happen every time. Not confirmed in production logs.
@@ -88,13 +53,6 @@ The proxy allows 30 requests per 5 minutes per IP. Loading the app and opening T
 The dark circle is clipped to one half of the disc, so it can never make a crescent, and the waxing side is inverted: a new moon is drawn fully lit and a nearly full moon about 60% lit. The phase name and percentage beside it are right, so the card contradicts itself. Move the shape into `moon.js` with a test.
 
 - File: `src/components/SunMoonCard.jsx:79`
-- Impact: user-visible
-
-**The radar map stays on the old place**
-
-`MapContainer` reads `center` only when it mounts and nothing re-centres it. Exploring a new place (or returning to the station) while on the Radar tab moves the marker off-screen and leaves the map where it was until the tab is reopened.
-
-- File: `src/components/RadarTab.jsx:236`
 - Impact: user-visible
 
 **The hero condition ignores the rain gauge when there is an icon code**
@@ -150,7 +108,7 @@ Flex is set directly on a `<button>`, which iOS 10 Safari ignores. On the iPad 4
 
 iOS 10 ignores flex `gap` and `color-mix()`. AI tags touch each other and their icons, the key-expiry links run together, changelog bullets touch their text, and the alert and key banner tints disappear. Not seen on a device.
 
-- File: `src/components/HeroCard.jsx:147`, `:173`, `:189`, `:218`, `:452`; `src/components/KeyExpiryBanner.jsx:23`, `:27`, `:31`; `src/components/ChangelogModal.jsx:133`, `:168`, `:176`, `:221`, `:233`, `:266`; `src/components/LocationSearchInput.jsx:129`; `src/components/AlertBar.jsx:24`
+- File: `src/components/HeroCard.jsx:147`, `:173`, `:189`, `:218`, `:455`; `src/components/KeyExpiryBanner.jsx:23`, `:27`, `:31`; `src/components/ChangelogModal.jsx:133`, `:168`, `:176`, `:221`, `:233`, `:266`; `src/components/LocationSearchInput.jsx:129`; `src/components/AlertBar.jsx:24`
 - Impact: user-visible (old iPads)
 
 **The TV app can ignore a new setup link, or reopen an old one**
@@ -199,7 +157,7 @@ The radar marker always says "Your Station", and while an insight loads the hero
 
 If alerts clear while the sheet is open, `alertsOpen` stays true, so the next alert opens the sheet without a tap.
 
-- File: `src/App.jsx:324`
+- File: `src/App.jsx:331`
 - Impact: user-visible (minor)
 
 **A damaged setup link still says "This device is set up"**

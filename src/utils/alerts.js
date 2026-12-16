@@ -69,3 +69,17 @@ export function normalizeAlerts(raw) {
 
   return alerts.sort((a, b) => severityRank(b.severity) - severityRank(a.severity));
 }
+
+// What to show after an alerts refresh fails. Only a definite "no" from the
+// server (a 4xx: the place is outside NWS coverage) means there are none. A lost
+// connection, a timeout, a server error or a rate limit says nothing about the
+// weather, so the alerts already showing stay until they end. `null` (never
+// loaded) stays null, which App reads as "try again".
+export function alertsAfterError(shown, status, nowMs = Date.now()) {
+  if (status >= 400 && status < 500 && status !== 408 && status !== 429) return [];
+  if (!shown) return shown;
+  return shown.filter(a => {
+    const ends = Date.parse(a.expires);
+    return Number.isNaN(ends) || ends > nowMs;
+  });
+}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import TopBar from './components/TopBar';
 import HeroCard from './components/HeroCard';
@@ -186,7 +186,11 @@ export default function App() {
     currentLabelled ? { ...currentLabelled, aqi: airQuality?.current?.us_aqi ?? null } : null,
   [currentLabelled, airQuality]);
 
-  const autoTheme  = resolveAutoTheme(currentLabelled);
+  // Switching places clears the readings until the new ones arrive; keep the
+  // last theme meanwhile instead of flashing to the no-data one.
+  const autoThemeRef = useRef(null);
+  if (currentLabelled || !autoThemeRef.current) autoThemeRef.current = resolveAutoTheme(currentLabelled);
+  const autoTheme = autoThemeRef.current;
   const activeTheme =
     mode === DISPLAY_MODES.LIGHT ? DISPLAY_MODES.LIGHT :
     mode === DISPLAY_MODES.DARK  ? DISPLAY_MODES.DARK  :
@@ -270,16 +274,19 @@ export default function App() {
     if (stationId) fetchHistoryDaily(toDateStr(new Date()));
   }, [stationId, fetchHistoryDaily, currentObsTime]);
 
+  // Null while exploring: the history is still the home station's.
   const todayObservedHigh = useMemo(() => {
+    if (exploring) return null;
     const obs = historyDaily[toDateStr(new Date())] ?? [];
     const highs = obs.map(o => o.imperial?.tempHigh).filter(v => v != null);
     return highs.length ? Math.max(...highs) : null;
-  }, [historyDaily]);
+  }, [historyDaily, exploring]);
   const todayObservedLow = useMemo(() => {
+    if (exploring) return null;
     const obs = historyDaily[toDateStr(new Date())] ?? [];
     const lows = obs.map(o => o.imperial?.tempLow).filter(v => v != null);
     return lows.length ? Math.min(...lows) : null;
-  }, [historyDaily]);
+  }, [historyDaily, exploring]);
 
   // First-run: no profile yet — show location setup
   if (!profile) {

@@ -46,3 +46,11 @@ export function todayHigh(forecastMax, observedHigh, currentTemp) {
   const vals = [forecastMax, observedHigh, currentTemp].filter(v => typeof v === 'number' && !isNaN(v));
   return vals.length ? Math.max(...vals) : null;
 }
+
+// An amount that fell over `intervalSeconds`, as an hourly rate. Open-Meteo's
+// `current` precipitation is the last interval's total (15 minutes, sent as
+// `interval: 900`), not a rate. Without an interval the amount is taken as hourly.
+export function hourlyRate(amount, intervalSeconds) {
+  if (amount == null) return null;
+  return intervalSeconds > 0 ? amount * (3600 / intervalSeconds) : amount;
+}

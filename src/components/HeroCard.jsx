@@ -271,7 +271,7 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
   // few hours" are that place's (see placeTime.js).
   const clock = placeClock(placeTimeZone(hourlyForecast));
   const period = currentDayPart(clock.wall);
-  const { data: insight, loading: insightLoading } = useInsight({
+  const { data: savedInsight, loading: insightLoading } = useInsight({
     storageKey: STORAGE_KEYS.insightKey(insightId, clock.date, period, units),
     enabled: ((dashboard && briefing) || view === 'insights') && !!current && !!hourlyForecast,
     deps: [current, stationId, fetchHistory, fetchHistoryDaily, hourlyForecast],
@@ -319,10 +319,13 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
     } : null),
   });
 
+  // Between places there are no readings; useInsight still holds the last place's.
+  const insight = current ? savedInsight : null;
+
   const derived = heroCondition(current);
 
   const icon      = derived?.icon  ?? FALLBACK_ICON;
-  const condition = derived?.label ?? 'Loading…';
+  const condition = derived?.label ?? (isLoading ? 'Loading…' : 'Unavailable');
 
   const windLabel = current
     ? formatWindWithCompass(current.windSpeed, current.windDir, units)
@@ -468,10 +471,10 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
         )}
         {dashboard ? briefing && (
           <div style={{ marginTop: 22, paddingTop: 20, borderTop: '1px solid var(--hero-skel)' }}>
-            <InsightView insight={insight} isLoading={insightLoading} toggle={null} />
+            <InsightView insight={insight} isLoading={insightLoading || isLoading} toggle={null} />
           </div>
         ) : view === 'insights' && (
-          <InsightView insight={insight} isLoading={insightLoading} toggle={togglePill} />
+          <InsightView insight={insight} isLoading={insightLoading || isLoading} toggle={togglePill} />
         )}
       </div>
     </div>

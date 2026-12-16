@@ -25,11 +25,11 @@ Last year's: `HeroCard.jsx:291` uses the daily summary's total and low, `TrendsT
 
 **20. Today's high and low have no single rule**
 
-`todayHigh()` (`weatherCalc.js:45`) is used by ForecastTab and TrendsTab, but `DashboardView.jsx:275` repeats it inline with its own low rule, Trends has no low rule, and `App.jsx:273` repeats the extraction `summarize()` already does. Add `todayLow()` and use both everywhere.
+`todayHigh()` (`weatherCalc.js:45`) is used by ForecastTab and TrendsTab, but `DashboardView.jsx:275` repeats it inline with its own low rule, Trends has no low rule, and `App.jsx:278` repeats the extraction `summarize()` already does. Add `todayLow()` and use both everywhere.
 
 **21. The dashboard and phone layouts repeat each other**
 
-Air Quality / Dew Point / Wind Gust cards (`DashboardView.jsx:411`, `NowTab.jsx:43`), the "Unable to load weather data" card (`DashboardView.jsx:383`, `NowTab.jsx:22`), `GearIcon` (`DashboardView.jsx:93`, `TopBar.jsx:13`), "N min ago" (`DashboardView.jsx:47`, `TopBar.jsx:5`), and the wordmark ×3 (`DashboardView.jsx:352`, `TopBar.jsx:108`, `LocationSetup.jsx:72`).
+Air Quality / Dew Point / Wind Gust cards (`DashboardView.jsx:411`, `NowTab.jsx:43`), the "Unable to load weather data" card (`DashboardView.jsx:383`, `NowTab.jsx:22`), `GearIcon` (`DashboardView.jsx:93`, `TopBar.jsx:13`), "N min ago" (`DashboardView.jsx:47`, `TopBar.jsx:5`), and the wordmark ×3 (`DashboardView.jsx:352`, `TopBar.jsx:108`, `LocationSetup.jsx:75`).
 
 **22. Expired AI insights are never removed from localStorage**
 
@@ -41,13 +41,13 @@ Insight keys include the date and expire after an hour, but `readInsightCache` o
 
 Recounted 2026-12-15:
 
-- Mono value (14px/500) ×5: `ForecastTab.jsx:40`, `TrendsTab.jsx:185`, `:513`, `ActivityScoreCard.jsx:39`, `SunMoonCard.jsx:10`. Two 15px variants: `ForecastTab.jsx:67`, `HeroCard.jsx:462`.
+- Mono value (14px/500) ×5: `ForecastTab.jsx:40`, `TrendsTab.jsx:185`, `:513`, `ActivityScoreCard.jsx:39`, `SunMoonCard.jsx:10`. Two 15px variants: `ForecastTab.jsx:67`, `HeroCard.jsx:465`.
 - Uppercase labels ×18 with 5 letter-spacings, in `ChangelogModal`, `TrendsTab`, `SunMoonCard`, `HeroCard`, `SettingsDrawer`, `ForecastTab`, `StationForm` and `TrendsLockedPlaceholder`.
 - Section headers ×3: `ForecastTab.jsx:227`, `:277`, `TrendsTab.jsx:345`.
 - "API source" footer ×3: `NowTab.jsx:71`, `ForecastTab.jsx:300`, `TrendsTab.jsx:535`. ForecastTab's says "TWC" even in preview, where the forecast comes from Open-Meteo.
 - Skeletons ×3: `NowTab.jsx:14`, `ForecastTab.jsx:87`, `:102`.
 - AI badge and "Updated … · refreshes hourly" ×2: `HeroCard.jsx:173`, `:228`, `ForecastTab.jsx:113`, `:126`.
-- Text inputs ×5: `StationForm.jsx:77`, `:216`, `LocationSearchInput.jsx:116`, `LocationSetup.jsx:124`, `ChangelogModal.jsx:149`.
+- Text inputs ×5: `StationForm.jsx:77`, `:216`, `LocationSearchInput.jsx:116`, `LocationSetup.jsx:127`, `ChangelogModal.jsx:149`.
 
 Candidates: `.y-value`, `.y-eyebrow`, `.y-section-title`, `.y-source`, `.y-skeleton`, `.y-input`.
 

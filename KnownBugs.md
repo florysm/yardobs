@@ -13,34 +13,6 @@ What goes wrong, why, and under what condition.
 - Impact: [user-visible / data loss / silent failure / crash]
 -->
 
-**Tonight's forecast snow labels this morning's rain "snowmelt"**
-
-For today, `parseModelDaily` replaces rain and snow with so-far sums but keeps `depthM` as the full day's `snow_depth_max`. On bare ground, light rain the model mostly missed (< 0.5 mm) with snow due tonight is classified `melt`. Reproduced 2026-12-15. `rainRateOf` then returns 0, so the theme and activity scores read dry. Fix direction: request hourly `snow_depth` and use the maximum up to now.
-
-- File: `src/utils/precipModel.js:47`, used at `src/utils/precipType.js:82`
-- Impact: user-visible (wrong label, theme and scores)
-
-**Rain falling on existing snow is labelled snowmelt**
-
-With snow on the ground and the model under 0.5 mm so far, `classifyPrecip` returns `melt` before looking at the station's readings. Reproduced with 0.30" in the gauge at 45°F and dew point 44°F, air the station check would call rain. The model lags real rain, so this can last an hour or more, and the activity prompt says it isn't raining. Model-first is the documented order, so decide whether saturated, above-freezing air should override it.
-
-- File: `src/utils/precipType.js:79`
-- Impact: user-visible (wrong label, theme and scores)
-
-**Snow falling now is described as rain**
-
-Only `melt` is special-cased. When the rate is above 0 and the kind is `frozen` or `mixed`, the daily and activity prompts say "Raining now", and `deriveFromSensors` (no iconCode) labels the hero card Light Rain / Heavy Rain, beside a Precip tile that says snow.
-
-- File: `api/insight.js:211`, `api/insight.js:401`, `src/utils/sky.js:79`
-- Impact: user-visible
-
-**Forecast text sent to the AI calls snow "rain"**
-
-`rainPhrase` words `precipitation_probability` with `rainTerm` and never looks at the hourly `weathercode`, which is already fetched. A 25°F snowy evening goes into all three AI cards' prompts as "rain likely 90%".
-
-- File: `src/utils/outlook.js:33`, `src/utils/insightVocab.js:103`
-- Impact: user-visible (AI text)
-
 **Trends "30 Day" can exceed the app's own request limit**
 
 The proxy allows 30 requests per 5 minutes per IP. Loading the app and opening Trends uses about 14, and 30 Day adds about 23 more; last year's comparison adds about 30 again. Later days get a 429 and drop out of the chart, the 30-day rain total counts them as 0, and nothing retries them. The limit is per server instance, so it won't happen every time. Not confirmed in production logs.
@@ -59,21 +31,14 @@ The dark circle is clipped to one half of the disc, so it can never make a cresc
 
 `baseCondition` uses `iconCode` directly, while `resolveAutoTheme` lets the gauge overrule it. A dry gauge with a model code of Rain shows "Rain" on a cloudy theme; 0.2 in/hr with a Sunny code shows "Sunny" on a stormy theme.
 
-- File: `src/utils/sky.js:96`
-- Impact: user-visible
-
-**Today's precipitation is called rain before its data loads**
-
-`useTodayPrecipKind` says kind is null until the data is in, but `classifyPrecip` with no history or model returns `rain`. On a thaw day the theme and scores can start out rainy, and the Dashboard briefing can be requested with the wrong label; if that reply lands first it is saved for an hour.
-
-- File: `src/hooks/useTodayPrecipKind.js:33`
+- File: `src/utils/sky.js:101`
 - Impact: user-visible
 
 **Trends stops updating while left open, and Low can be above Current**
 
 The "Today vs. One Year Ago" and 24-hour data load once per visit; their effects don't depend on the observation time. Current keeps updating, so on a cooling evening it can drop below the Low shown next to it. High includes the live reading; Low doesn't.
 
-- File: `src/hooks/useTrendsData.js:36` and `:54`, `src/components/TrendsTab.jsx:330`
+- File: `src/hooks/useTrendsData.js:36` and `:54`, `src/components/TrendsTab.jsx:327`
 - Impact: user-visible
 
 **Last year's 24-hour rain line drops to zero at midnight**
@@ -94,7 +59,7 @@ Old suggestions stay until the new search returns. Type "Portland", change it to
 
 `>=` comparisons give "Warmer day than last year: peaked at 75° vs 75°", "would top last year's 62°" with a 62° forecast, and "wetter" on equal totals.
 
-- File: `src/utils/yoyInsight.js:92`, `:98`, `:145`, `:154`
+- File: `src/utils/yoyInsight.js:93`, `:99`, `:146`, `:155`
 - Impact: user-visible
 
 **Alert rows lose their layout on iOS 10**
@@ -108,7 +73,7 @@ Flex is set directly on a `<button>`, which iOS 10 Safari ignores. On the iPad 4
 
 iOS 10 ignores flex `gap` and `color-mix()`. AI tags touch each other and their icons, the key-expiry links run together, changelog bullets touch their text, and the alert and key banner tints disappear. Not seen on a device.
 
-- File: `src/components/HeroCard.jsx:147`, `:173`, `:189`, `:218`, `:455`; `src/components/KeyExpiryBanner.jsx:23`, `:27`, `:31`; `src/components/ChangelogModal.jsx:133`, `:168`, `:176`, `:221`, `:233`, `:266`; `src/components/LocationSearchInput.jsx:129`; `src/components/AlertBar.jsx:24`
+- File: `src/components/HeroCard.jsx:148`, `:174`, `:190`, `:219`, `:458`; `src/components/KeyExpiryBanner.jsx:23`, `:27`, `:31`; `src/components/ChangelogModal.jsx:133`, `:168`, `:176`, `:221`, `:233`, `:266`; `src/components/LocationSearchInput.jsx:129`; `src/components/AlertBar.jsx:24`
 - Impact: user-visible (old iPads)
 
 **The TV app can ignore a new setup link, or reopen an old one**
@@ -129,7 +94,7 @@ In station mode a failed Open-Meteo call leaves the code null, and `condition()`
 
 `precipTotal ?? 0` turns "no reading" into "no precipitation that day" in the daily prompt. Needs a station whose daily summary has temperatures but no rain value.
 
-- File: `api/insight.js:387`
+- File: `api/insight.js:360`
 - Impact: user-visible (AI text)
 
 **Radar playback pauses on the oldest frame**
@@ -150,7 +115,7 @@ The long hold is meant for the most recent frame, but it applies when `next === 
 
 The radar marker always says "Your Station", and while an insight loads the hero card says "Your backyard today" and "Analyzing your station data…" even without a station.
 
-- File: `src/components/RadarTab.jsx:255`, `src/components/HeroCard.jsx:171`, `:187`
+- File: `src/components/RadarTab.jsx:255`, `src/components/HeroCard.jsx:172`, `:188`
 - Impact: user-visible (minor)
 
 **The alerts sheet can reopen by itself**
@@ -171,7 +136,7 @@ The note checks only that the address starts with `#setup`, not that the link co
 
 The Avg value and `DeltaCell` use `toFixed` directly instead of `fixed()`.
 
-- File: `src/components/TrendsTab.jsx:186`, `:189`, `:192`, `:514`
+- File: `src/components/TrendsTab.jsx:187`, `:190`, `:193`, `:511`
 - Impact: user-visible (minor)
 
 **Some US and Myanmar devices start in metric**

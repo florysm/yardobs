@@ -13,8 +13,9 @@ import {
   todayPrecipFromRecent,
 } from '../utils/trends';
 import { useTrendsData } from '../hooks/useTrendsData';
-import { lastYearKey } from '../utils/dateUtils';
-import { classifyPrecip, modelDay, precipNote, precipMarker, formatSnowEstimate } from '../utils/precipType';
+import { lastYearKey, toDateStr } from '../utils/dateUtils';
+import { labelDay } from '../utils/precipType';
+import { precipNote, precipMarker, formatSnowEstimate } from '../utils/precipWords';
 
 const RANGES = [
   { id: '24h', label: '24h' },
@@ -230,12 +231,11 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
 
   // What each day's gauge total was (rain, snow, snowmelt), labelled the same
   // way as the AI briefing labels it (precipType.js).
-  const kindOf = (key, gauge, low, hourly = history?.[key] ?? null) =>
-    classifyPrecip({ gauge, low, hourly, model: modelDay(precipModel, key) });
-  const dayKind = key => {
-    const d = historyDaily[key]?.[0]?.imperial;
-    return d ? kindOf(key, d.precipTotal, d.tempLow) : null;
-  };
+  // Today's is worked out once for the whole app (useTodayPrecipKind).
+  const todayPrecipKind = current?.precipKind ?? null;
+  const labelOf = (key, hourly = history?.[key] ?? null) =>
+    labelDay({ key, daily: historyDaily[key]?.[0]?.imperial, hourly, modelDays: precipModel });
+  const dayKind = key => (key === toDateStr(today) ? todayPrecipKind : labelOf(key).kind);
   const meltIn = dayKeys => dayKeys.reduce((sum, k) => sum + (dayKind(k) === 'melt' ? dayPrecip(historyDaily, k) ?? 0 : 0), 0);
   // A week's marker: snow outranks snowmelt.
   const weekMarker = dayKeys => {
@@ -281,10 +281,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
   const lyCurrentTemp = lyCurrentObs?.imperial?.tempAvg ?? lyCurrentObs?.imperial?.tempHigh ?? null;
   const forecastHighToday = forecast?.[0]?.tempMax ?? null;
   const lyKey          = lastYearKey(now);
-  // Today's label is worked out once for the whole app (useTodayPrecipKind).
-  const todayPrecipKind = current?.precipKind ?? null;
-  const lyPrecipKind = lySum ? kindOf(lyKey, lySum.precipTotal, lySum.tempLow, yoy.lyRaw) : null;
-  const lySnowCm = modelDay(precipModel, lyKey)?.snowCm ?? null;
+  const { kind: lyPrecipKind, snowCm: lySnowCm } = lySum ? labelOf(lyKey, yoy.lyRaw) : { kind: null, snowCm: null };
   const todayNote = precipNote(todayPrecipKind, current?.snowCm, units, { soFar: true });
   const lyNote    = precipNote(lyPrecipKind, lySnowCm, units);
   const yoyPrecipNote = [todayNote && `Today: ${todayNote}`, lyNote && `LY: ${lyNote}`]

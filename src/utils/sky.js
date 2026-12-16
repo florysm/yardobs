@@ -2,8 +2,8 @@
 // TWC iconCode groups and the sensor thresholds, defined once so the two can't
 // disagree. Pure and tested.
 import { THEME_IDS } from '../themes.js';
-import { iconFor, labelFor, forNight, NIGHT_ICON } from './weatherIcons';
-import { rainRateOf } from './precipType';
+import { ICONS, LABELS, iconFor, labelFor, forNight, NIGHT_ICON } from './weatherIcons';
+import { fallingNow, rainRateOf } from './precipType';
 
 // TWC iconCodes by sky. (0–2 are tornado / tropical storm / hurricane.)
 export const ICON_STORMY = new Set([0, 1, 2, 3, 4, 17, 37, 38, 47]);
@@ -77,6 +77,11 @@ export function resolveAutoTheme(current) {
 // sky from its own rain gauge and solar sensor.
 export function deriveFromSensors(obs) {
   const precip = rainRateOf(obs) ?? 0;
+  if (precip > 0) {
+    const falling = fallingNow(obs);
+    if (falling === 'frozen') return { icon: ICONS[16], label: LABELS[16] };                         // Snow
+    if (falling === 'mixed' || falling === 'unknown') return { icon: ICONS[5], label: LABELS[7] }; // Wintry Mix
+  }
   if (precip > SKY.HEAVY_RAIN_RATE) return { icon: '🌧️', label: 'Heavy Rain' };
   if (precip > 0)                   return { icon: '🌦️', label: 'Light Rain' };
   if (!obs.isDay)                   return { icon: NIGHT_ICON, label: 'Clear' };

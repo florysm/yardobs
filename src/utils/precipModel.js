@@ -20,8 +20,8 @@ const keyToDate = k => new Date(Date.UTC(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.
 const isoOf = k => `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`;
 
 // Open-Meteo's daily block → { YYYYMMDD: { precipMm, rainMm, snowCm, depthM } }.
-// With an hourly block (recent requests), today's rain and snow are what has
-// fallen so far, up to the place's current hour, not the whole day's forecast:
+// With an hourly block (recent requests), today's rain, snow and snow depth are
+// what there has been so far, up to the place's current hour, not the whole day's forecast:
 // a storm due tonight mustn't label this morning's total, and the snowfall
 // shown mid-storm is "so far". Those days are marked `soFar: true`.
 export function parseModelDaily(json, nowMs = Date.now()) {
@@ -42,9 +42,12 @@ export function parseModelDaily(json, nowMs = Date.now()) {
     const todayIso = nowHour.slice(0, 10);
     const day = out[todayIso.replaceAll('-', '')];
     if (day) {
+      const soFar = t => t.slice(0, 10) === todayIso && t.slice(0, 13) <= nowHour;
       const sum = field => h.time.reduce((acc, t, i) =>
-        (t.slice(0, 10) === todayIso && t.slice(0, 13) <= nowHour ? acc + (h[field]?.[i] ?? 0) : acc), 0);
-      Object.assign(day, { precipMm: sum('precipitation'), rainMm: sum('rain'), snowCm: sum('snowfall'), soFar: true });
+        (soFar(t) ? acc + (h[field]?.[i] ?? 0) : acc), 0);
+      const depths = h.time.map((t, i) => (soFar(t) ? h.snow_depth?.[i] : null)).filter(Number.isFinite);
+      const depthM = depths.length ? Math.max(...depths) : null;
+      Object.assign(day, { precipMm: sum('precipitation'), rainMm: sum('rain'), snowCm: sum('snowfall'), depthM, soFar: true });
     }
   }
   return out;
@@ -58,7 +61,7 @@ export function precipModelUrl(lat, lon, startKey, endKey, todayKey) {
   const start = new Date(keyToDate(startKey).getTime() - DAY_MS);
   const pastDays = Math.round((today - start) / DAY_MS);
   if (pastDays <= RECENT_DAYS) {
-    return { url: `${FORECAST}?${loc}&hourly=precipitation,rain,snowfall&past_days=${pastDays}&forecast_days=1`, final: false };
+    return { url: `${FORECAST}?${loc}&hourly=precipitation,rain,snowfall,snow_depth&past_days=${pastDays}&forecast_days=1`, final: false };
   }
   const startIso = start.toISOString().slice(0, 10);
   return { url: `${ARCHIVE}?${loc}&start_date=${startIso}&end_date=${isoOf(endKey)}`, final: true };

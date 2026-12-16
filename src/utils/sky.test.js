@@ -58,6 +58,12 @@ describe('resolveAutoTheme', () => {
 });
 
 describe('deriveFromSensors', () => {
+  it('calls falling snow snow', () => {
+    expect(deriveFromSensors(day({ precipRate: 0.2, temp: 28, dewPoint: 26, precipKind: 'frozen' })).label).toBe('Snow');
+    expect(deriveFromSensors(day({ precipRate: 0.05, temp: 34, dewPoint: 34, precipKind: 'mixed' })).label).toBe('Wintry Mix');
+    expect(deriveFromSensors(day({ precipRate: 0.05, temp: 45, dewPoint: 44, precipKind: 'mixed' })).label).toBe('Light Rain');
+  });
+
   it('reads rain, night and solar', () => {
     expect(deriveFromSensors(day({ precipRate: 0.2 })).label).toBe('Heavy Rain');
     expect(deriveFromSensors(day({ precipRate: 0.02 })).label).toBe('Light Rain');

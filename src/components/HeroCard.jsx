@@ -8,7 +8,8 @@ import { FALLBACK_ICON } from '../utils/weatherIcons';
 import { heroCondition } from '../utils/sky';
 import { lastYearKey, toDateStr } from '../utils/dateUtils';
 import { tempAtHour } from '../utils/trends';
-import { classifyPrecip, modelDay, precipNote } from '../utils/precipType';
+import { labelDay } from '../utils/precipType';
+import { precipNote } from '../utils/precipWords';
 import { fetchPrecipModel } from '../utils/precipModel';
 import { currentDayPart } from '../utils/insightVocab';
 import { buildLookahead } from '../utils/outlook';
@@ -273,7 +274,8 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
   const period = currentDayPart(clock.wall);
   const { data: savedInsight, loading: insightLoading } = useInsight({
     storageKey: STORAGE_KEYS.insightKey(insightId, clock.date, period, units),
-    enabled: ((dashboard && briefing) || view === 'insights') && !!current && !!hourlyForecast,
+    // Not before today's gauge total is labelled, or a thaw is briefed as rain.
+    enabled: ((dashboard && briefing) || view === 'insights') && !!current && !current.precipPending && !!hourlyForecast,
     deps: [current, stationId, fetchHistory, fetchHistoryDaily, hourlyForecast],
     buildBody: async () => {
       // Forecast-model data (preview, Explore) has no station history to compare.
@@ -298,8 +300,7 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
         yoyHourTemp = tempAtHour(hourly, clock.hour);
         const lyDay = yoyReadings[0]?.imperial;
         if (lyDay) {
-          yoyPrecipKind = classifyPrecip({ gauge: lyDay.precipTotal, low: lyDay.tempLow, hourly, model: modelDay(lyModel, lyKey) });
-          yoySnowCm = lyModel?.[lyKey]?.snowCm ?? null;
+          ({ kind: yoyPrecipKind, snowCm: yoySnowCm } = labelDay({ key: lyKey, daily: lyDay, hourly, modelDays: lyModel }));
         }
       }
       return {
@@ -321,6 +322,8 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
 
   // Between places there are no readings; useInsight still holds the last place's.
   const insight = current ? savedInsight : null;
+
+  const briefingLoading = insightLoading || isLoading || !!current?.precipPending;
 
   const derived = heroCondition(current);
 
@@ -471,10 +474,10 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
         )}
         {dashboard ? briefing && (
           <div style={{ marginTop: 22, paddingTop: 20, borderTop: '1px solid var(--hero-skel)' }}>
-            <InsightView insight={insight} isLoading={insightLoading || isLoading} toggle={null} />
+            <InsightView insight={insight} isLoading={briefingLoading} toggle={null} />
           </div>
         ) : view === 'insights' && (
-          <InsightView insight={insight} isLoading={insightLoading || isLoading} toggle={togglePill} />
+          <InsightView insight={insight} isLoading={briefingLoading} toggle={togglePill} />
         )}
       </div>
     </div>

@@ -169,6 +169,30 @@ describe('insight handlers', () => {
     expect(prompt).toContain('snow or ice fell earlier today, about 2.0" of snow by the weather model\'s estimate');
   });
 
+  it('falling snow is never "raining now"', async () => {
+    const current = { temp: 28, dewPoint: 26, precipRate: 0.05, precipTotal: 0.15, precipKind: 'frozen' };
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"narrative":"n","tags":[]}' }] });
+    await call({ type: 'daily', stationId: 'SNOW2', date: '2026-12-02', period: 'afternoon', units: 'imperial', current });
+    let prompt = create.mock.calls.at(-1)[0].messages[0].content;
+    expect(prompt).toContain('Snowing now');
+    expect(prompt).not.toContain('Raining now');
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
+    await call({ activity: 'run', activityLabel: 'Running', score: 40, factors: [], stationId: 'SNOW2', period: 'afternoon', units: 'imperial', current });
+    prompt = create.mock.calls.at(-1)[0].messages[0].content;
+    expect(prompt).toContain('Snowing now');
+    expect(prompt).not.toContain('Raining now');
+  });
+
+  it("activity: a changed label isn't served the old reply", async () => {
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
+    const body = kind => ({ activity: 'run', activityLabel: 'Running', score: 70, factors: [], stationId: 'KEY1', period: 'afternoon',
+      units: 'imperial', current: { temp: 40, dewPoint: 39, precipRate: 0.02, precipTotal: 0.1, precipKind: kind } });
+    const before = create.mock.calls.length;
+    await call(body('rain'));
+    await call(body('melt'));
+    expect(create.mock.calls.length - before).toBe(2);
+  });
+
   it('activity: snowmelt in the gauge is not rain', async () => {
     create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
     await call({ activity: 'run', activityLabel: 'Running', score: 70, factors: [], stationId: 'MELT1',

@@ -1,6 +1,7 @@
 import { convertTemp, formatPrecipTotal } from './units';
 import { dayPartName } from './insightVocab';
-import { precipAmountWords, formatSnowEstimate } from './precipType';
+import { isSnowKind } from './precipType';
+import { precipAmountWords, formatSnowEstimate } from './precipWords';
 
 // The one-line "Today vs. One Year Ago" note on the Trends tab. Pure: the
 // clock comes in as `now`. Temperatures arrive raw imperial (°F); precipitation
@@ -41,7 +42,7 @@ export function yoyInsight({ currentTemp, todayPrecip, lyHourlyObs, lyDailyHigh,
   const fmtP = p => formatPrecipTotal(p, units);
   // On a snow day, the model's snowfall estimate rides along: "(≈3.1" of snow, est.)".
   const snowNote = (kind, cm) => {
-    const snow = kind === 'frozen' || kind === 'mixed' ? formatSnowEstimate(cm, units) : null;
+    const snow = isSnowKind(kind) ? formatSnowEstimate(cm, units) : null;
     return snow ? ` (${snow} of snow, est.)` : '';
   };
   const todayAmt = p => `${fmtP(p)} ${precipAmountWords(todayPrecipKind ?? 'rain')}${snowNote(todayPrecipKind, todaySnowCm)}`;

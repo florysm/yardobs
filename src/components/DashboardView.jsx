@@ -11,7 +11,7 @@ import { placeClock, placeTimeZone } from '../utils/placeTime';
 import { fmt, fmtClockTime, aqiCategory } from '../utils/format';
 import { beaufort } from '../utils/weatherCalc';
 import { formatTempParts, formatWindParts, formatPrecipTotal, convertTemp } from '../utils/units';
-import { precipNote } from '../utils/precipType';
+import { precipNote } from '../utils/precipWords';
 import { freshness, nextLocalHour, toDateStr } from '../utils/dateUtils';
 import {
   DASHBOARD_SIZES, SIZE_LABELS, resolveDashboardSize, FIT, FIT_MIN_WIDTH, FIT_MAX_STEPS, MAX_FIT_SCALE, nextFit,

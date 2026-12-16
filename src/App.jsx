@@ -178,10 +178,10 @@ export default function App() {
   // Today's gauge total labelled rain / snow / snowmelt, carried on `current`
   // as precipKind (and the model's snowfall so far as snowCm) so every card
   // and AI prompt words it the same way.
-  const { kind: todayPrecipKind, snowCm: todaySnowCm } = useTodayPrecipKind({ current, stationId, history, fetchHistory });
+  const { kind: todayPrecipKind, snowCm: todaySnowCm, pending: precipPending } = useTodayPrecipKind({ current, stationId, history, fetchHistory });
   const currentLabelled = useMemo(() =>
-    current ? { ...current, precipKind: todayPrecipKind, snowCm: todaySnowCm } : null,
-  [current, todayPrecipKind, todaySnowCm]);
+    current ? { ...current, precipKind: todayPrecipKind, snowCm: todaySnowCm, precipPending } : null,
+  [current, todayPrecipKind, todaySnowCm, precipPending]);
   const currentWithAQI = useMemo(() =>
     currentLabelled ? { ...currentLabelled, aqi: airQuality?.current?.us_aqi ?? null } : null,
   [currentLabelled, airQuality]);

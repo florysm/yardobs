@@ -61,7 +61,8 @@ Look for these before writing new code:
 | `stats(arr)` | `src/utils/trends.js` | `{high, low, avg}` from a value array |
 | `placeClock(tz)` | `src/utils/placeTime.js` | "Now" and "today" for forecast data, in the shown place's time zone |
 | `useInsight` / `runCachedInsight` | `src/hooks/useInsight.js` / `api/insight.js` | Any AI text, client and server side |
-| `classifyPrecip`, `precipNote` | `src/utils/precipType.js` | Rain / snow / snowmelt labels |
+| `labelDay`, `fallingNow`, `rainRateOf` | `src/utils/precipType.js` | Rain / snow / snowmelt: a day's total, and what is falling now |
+| `precipNote`, `fallingWords`, … | `src/utils/precipWords.js` | Every phrase for a kind of precipitation, on screen and in prompts |
 | `readStored` / `writeStored` | `src/utils/storageKeys.js` | All localStorage access |
 | `formatTempParts` and friends | `src/utils/units.js` | Unit-aware display values |
 

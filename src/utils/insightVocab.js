@@ -107,12 +107,15 @@ const RAIN_TERMS = [
   [60, 'rain likely'],
 ];
 
-/** The words for a precipitation probability, e.g. 40 → "chance of rain". */
-export function rainTerm(prob) {
+/**
+ * The words for a precipitation probability, e.g. 40 → "chance of rain".
+ * `noun` is what the chance is of: "snow" or "rain or snow" on a cold day.
+ */
+export function rainTerm(prob, noun = 'rain') {
   if (prob == null) return null;
   let term = RAIN_TERMS[0][1];
   for (const [min, phrase] of RAIN_TERMS) if (prob >= min) term = phrase;
-  return term;
+  return term.replace('rain', noun);
 }
 
 /** Glossary for the prompt, rendered from the same table rainTerm uses. */

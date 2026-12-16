@@ -76,6 +76,36 @@ describe('buildDayOutlook', () => {
   });
 });
 
+describe('snow in the forecast', () => {
+  const cold = (temp, code, prob = 90) => ({ hourly: {
+    time: hf.hourly.time, temperature_2m: Array(48).fill(temp),
+    precipitation_probability: Array(48).fill(prob), weathercode: Array(48).fill(code), wind_speed_10m: Array(48).fill(5),
+  }});
+  const evening = f => buildDayOutlook(f, DAY, 'imperial', { fromHour: 18 });
+
+  it('names snow by the sky code', () => {
+    expect(evening(cold(25, 73))).toContain('evening (6p–9p) around 25°, snow likely 90%');
+    expect(evening(cold(34, 63))).toContain('rain likely 90%');
+  });
+  it('goes by temperature when the code is dry', () => {
+    expect(evening(cold(25, 3, 40))).toContain('chance of snow 40%');
+    expect(evening(cold(35, 3, 40))).toContain('chance of rain or snow 40%');
+    expect(evening(cold(50, 3, 40))).toContain('chance of rain 40%');
+  });
+  it('says either when the hours differ', () => {
+    const f = cold(34, 73);
+    f.hourly.weathercode[18] = 61;
+    expect(evening(f)).toContain('evening (6p–9p) around 34°, rain or snow likely 90%');
+    expect(evening(f)).toContain('night (9p–12a) around 34°, snow likely 90%');
+  });
+  it('stays inside the 500-char clampBody cap with the longest wording', () => {
+    expect(buildDayOutlook(cold(35, 3, 29), DAY, 'imperial').length).toBeLessThan(500);
+  });
+  it('carries into the next few hours', () => {
+    expect(buildLookahead(cold(25, 73), 'imperial', new Date(2026, 10, 4, 18, 15))).toBe('snow likely 90%');
+  });
+});
+
 describe('buildLookahead', () => {
   const at = h => new Date(2026, 10, 4, h, 15);
 

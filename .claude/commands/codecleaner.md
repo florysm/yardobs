@@ -98,7 +98,7 @@ These are invariants the codebase currently satisfies (re-verified 2026-12-15, e
 
 - `DashboardView.jsx` and the phone tabs render the same data and share `HeroCard`, `HourlyCard`/`DailyCard`, `MetricCard`, `SunMoonCard`, `forecastView.js` and `placeTime.js`. Flag logic (not layout) written twice across the two.
 - Dashboard sizes and fit constants live in `dashboardSize.js`; its 760px breakpoint must match `.dash` in `src/index.css`.
-- Precipitation classification and thresholds live only in `precipType.js`. Wording does not yet (TechDebt items 18 and 19); flag any further copy.
+- Precipitation classification and thresholds live only in `precipType.js`, and every phrase or marker keyed by kind only in `precipWords.js` (2026-12-16). Flag a table keyed by kind, a hand-written `frozen || mixed` test (use `isSnowKind`), or a day labelled without `labelDay` anywhere else.
 
 **AI insight layer (added after 2026-07-17):**
 

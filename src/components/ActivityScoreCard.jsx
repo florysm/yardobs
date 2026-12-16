@@ -189,7 +189,7 @@ export default function ActivityScoreCard({ current, hourlyForecast, defaultActi
   const insightId = insightScope(current);
   const { data: insight, loading: insightLoading } = useInsight({
     storageKey: STORAGE_KEYS.activityInsightKey(insightId, activeId, period, units),
-    enabled: !!currentWithThreat,
+    enabled: !!currentWithThreat && !current.precipPending, // wait for today's rain / snowmelt label
     debounceMs: 400,
     deps: [currentWithThreat, outlook, bestWindow],
     meta: () => snapshot,
@@ -277,7 +277,7 @@ export default function ActivityScoreCard({ current, hourlyForecast, defaultActi
           marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)',
           fontSize: 13, color: 'var(--ts)', lineHeight: 1.6, minHeight: 22,
         }}>
-          {insightLoading ? (
+          {insightLoading || current.precipPending ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <div className="live-dot" style={{ background: 'var(--tm)' }} />
               <span style={{ color: 'var(--tm)', fontSize: 12 }}>Generating insight…</span>

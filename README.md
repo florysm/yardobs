@@ -156,7 +156,8 @@ yardobs/
 │   │   ├── profile.js              # Profile modes (station/preview) + isExploring
 │   │   ├── placeTime.js            # The shown place's clock (Explore across time zones)
 │   │   ├── precipModel.js          # Open-Meteo daily rain, snowfall and snow depth (forecast past days + archive)
-│   │   ├── precipType.js           # Labels a gauge total rain / snow / mixed / snowmelt; snowfall estimate wording
+│   │   ├── precipType.js           # Labels a gauge total rain / snow / mixed / snowmelt, and what is falling now
+│   │   ├── precipWords.js          # Words for each kind of precipitation, on screen and in the AI prompts
 │   │   ├── radarFrames.js          # Radar frame URLs and times (observed + HRRR forecast), US coverage check, clutter filter
 │   │   ├── reportError.js          # Sends uncaught and boundary-caught errors to /api/client-error (5 per page load at most)
 │   │   ├── scoring.js              # Activity scoring engine (unit-testable)

@@ -82,6 +82,11 @@ describe('rainTerm', () => {
     expect(rainTerm(60)).toBe('rain likely');
     expect(rainTerm(100)).toBe('rain likely');
   });
+  it('takes what the chance is of', () => {
+    expect(rainTerm(90, 'snow')).toBe('snow likely');
+    expect(rainTerm(40, 'rain or snow')).toBe('chance of rain or snow');
+    expect(rainTerm(5, 'snow')).toBe('dry');
+  });
   it('null → null', () => expect(rainTerm(null)).toBeNull());
 });
 

@@ -88,10 +88,12 @@ Stack: React 19, Recharts 2.15, react-leaflet 5, Vite 6, Vitest (`npm test`; tes
 
 ## Search targets — precipitation type (added 2026-12-15)
 
-- `classifyPrecip` in `src/utils/precipType.js` is the one rain/snow/snowmelt label. Today's is computed once by `useTodayPrecipKind` and read from `current.precipKind`; flag a screen or prompt that calls a gauge total "rain" without it.
+- `classifyPrecip` in `src/utils/precipType.js` is the one rain/snow/snowmelt label. Today's is computed once by `useTodayPrecipKind` and read from `current.precipKind`; flag a screen or prompt that calls a gauge total "rain" without it. While its data loads, `current.precipPending` is true and the kind is null.
+- What is falling *now* is `fallingNow(current)`, not the day's label: a snowy morning can turn to rain. Forecast wording takes its noun from `forecastHourKind` / `forecastNoun` (`precipWords.js`).
+- The station may overrule "melt" only for today (`rainedOnSnow`; its 0.05 in/hr cutoff is an estimate). Slow drizzle on snow reading as melt until the model catches up is a known limit, not a new bug.
 - Units differ by source: gauge totals are inches; model rain is mm, snowfall cm, snow depth m. Flag a comparison that mixes them.
 - Rain rate for themes and activity scores goes through `rainRateOf(current)` (melt counts as 0); flag a direct `current.precipRate` read in scoring or theme code.
-- Today's model figures must be "so far" (hourly sum up to now), never the full-day forecast.
+- Today's model figures must be "so far" (hourly values up to now, snow depth included), never the full-day forecast.
 
 Patterns found by the 2026-12-15 scan (open items are in `KnownBugs.md`; look for repeats elsewhere):
 

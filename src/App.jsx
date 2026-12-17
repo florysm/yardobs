@@ -174,7 +174,7 @@ export default function App() {
   // Re-read after each credential save (StationForm writes it alongside the key).
   const keyExpires = useMemo(() => readStored(STORAGE_KEYS.TWC_KEY_EXPIRES), [credentialsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { current, history, historyRecent, historyDaily, forecast, hourlyForecast, airQuality, alerts, isLoading, error, lastUpdated, fetchHistory, fetchHistoryRecent, fetchHistoryDaily, fetchForecast, fetchHourlyForecast, fetchAirQuality, fetchAlerts } = useWeather(profile, credentialsVersion);
+  const { current, history, historyRecent, historyDaily, forecast, hourlyForecast, airQuality, alerts, isLoading, error, lastUpdated, fetchHistory, fetchHistoryRecent, fetchHistoryDaily, fetchHistoryDays, fetchForecast, fetchHourlyForecast, fetchAirQuality, fetchAlerts } = useWeather(profile, credentialsVersion);
 
   // Today's gauge total labelled rain / snow / snowmelt, carried on `current`
   // as precipKind (and the model's snowfall so far as snowCm) so every card
@@ -438,7 +438,7 @@ export default function App() {
                   history={history}
                   fetchHistoryRecent={fetchHistoryRecent}
                   historyRecent={historyRecent}
-                  fetchHistoryDaily={fetchHistoryDaily}
+                  fetchHistoryDays={fetchHistoryDays}
                   historyDaily={historyDaily}
                   chartColors={chartColors}
                   units={units}

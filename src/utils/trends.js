@@ -30,8 +30,16 @@ export function dayPrecip(historyDaily, key) {
   return (historyDaily[key] ?? [])[0]?.imperial?.precipTotal ?? null;
 }
 
-// Total rain (raw inches) over `keys`; days with no data count as 0.
+// Whether every day in `keys` has been answered. A day the station has no data
+// for is answered ([]); one that failed or is still loading is undefined.
+export function daysLoaded(historyDaily, keys) {
+  return keys.every(k => historyDaily[k] !== undefined);
+}
+
+// Total rain (raw inches) over `keys`; days with no data count as 0. Null until
+// every day is loaded, so a partial sum never passes for the total.
 export function sumPrecip(historyDaily, keys) {
+  if (!daysLoaded(historyDaily, keys)) return null;
   return keys.reduce((sum, k) => sum + (dayPrecip(historyDaily, k) ?? 0), 0);
 }
 

@@ -79,6 +79,27 @@ describe('/api/weather', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('asks TWC for a daily range in one request', async () => {
+    upstream(200, '{"observations":[]}');
+    await call({ type: 'history-daily', stationId: 'S1', startDate: '20261118', endDate: '20261216' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const url = fetch.mock.calls[0][0];
+    expect(url).toContain('/v2/pws/history/daily?');
+    expect(url).toContain('&startDate=20261118&endDate=20261216&');
+    expect(url).not.toContain('&date=');
+  });
+
+  it('still serves a single day, and refuses a bad range or no date', async () => {
+    upstream(200, '{"observations":[]}');
+    await call({ type: 'history-daily', stationId: 'S1', date: '20261118' });
+    expect(fetch.mock.calls[0][0]).toContain('&date=20261118&');
+    fetch.mockClear();
+    expect((await call({ type: 'history-daily', stationId: 'S1', startDate: '20261001', endDate: '20261216' })).status).toHaveBeenCalledWith(400);
+    expect((await call({ type: 'history-daily', stationId: 'S1', startDate: '20261118' })).status).toHaveBeenCalledWith(400);
+    expect((await call({ type: 'history-daily', stationId: 'S1' })).status).toHaveBeenCalledWith(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('lists every supported type for an unknown one', async () => {
     const res = await call({ type: 'air-quality', lat: '40', lon: '-80' });
     expect(res.status).toHaveBeenCalledWith(400);

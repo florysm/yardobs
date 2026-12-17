@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import SunCalc from 'suncalc';
 import { apiFetch } from '../utils/apiFetch';
 import { toDateStr, historyCacheUsable } from '../utils/dateUtils';
+import { loadDailyHistory } from '../utils/historyDays';
 import { calcFeelsLike, hourlyRate } from '../utils/weatherCalc';
 import { normalizeAlerts, alertsAfterError } from '../utils/alerts';
 import { normalizeTwcForecast, normalizeOpenMeteoForecast } from '../utils/forecastNormalize';
@@ -277,6 +278,36 @@ export function useWeather(profile, credentialsVersion) {
     [fetchHistoryDay]
   );
 
+  // Many days at once: whatever isn't cached goes out as one range request.
+  const fetchHistoryDays = useCallback((dayKeys) => {
+    if (isPreviewMode || !stationId) return Promise.resolve([]);
+    const sid = stationId;
+    const signal = abortRef.current?.signal;
+    return loadDailyHistory({
+      stationId: sid,
+      dayKeys,
+      cache: historyDailyCacheRef.current,
+      inFlight: inFlightRef.current,
+      fetchDay: fetchHistoryDaily,
+      fetchRange: async (start, end) => {
+        try {
+          const data = await apiFetch(
+            `/api/weather?type=history-daily&stationId=${encodeURIComponent(sid)}&startDate=${start}&endDate=${end}`,
+            { signal }
+          );
+          return signal?.aborted ? null : data.observations ?? [];
+        } catch (err) {
+          if (err.name !== 'AbortError') setError(err.message);
+          return null;
+        }
+      },
+      onDays: days => setHistoryDailyState(prev => ({
+        owner: sid,
+        byDate: { ...(prev.owner === sid ? prev.byDate : {}), ...days },
+      })),
+    });
+  }, [isPreviewMode, stationId, fetchHistoryDaily]);
+
   const fetchHistoryRecent = useCallback(async () => {
     if (isPreviewMode) return null;
     if (!stationId) return null;
@@ -456,6 +487,6 @@ export function useWeather(profile, credentialsVersion) {
   return {
     current, history, historyRecent, historyDaily, forecast, hourlyForecast, airQuality, alerts,
     isLoading, error, lastUpdated,
-    fetchCurrent, fetchHistory, fetchHistoryRecent, fetchHistoryDaily, fetchForecast, fetchHourlyForecast, fetchAirQuality, fetchAlerts,
+    fetchCurrent, fetchHistory, fetchHistoryRecent, fetchHistoryDaily, fetchHistoryDays, fetchForecast, fetchHourlyForecast, fetchAirQuality, fetchAlerts,
   };
 }

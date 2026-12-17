@@ -13,13 +13,6 @@ What goes wrong, why, and under what condition.
 - Impact: [user-visible / data loss / silent failure / crash]
 -->
 
-**Trends "30 Day" can exceed the app's own request limit**
-
-The proxy allows 30 requests per 5 minutes per IP. Loading the app and opening Trends uses about 14, and 30 Day adds about 23 more; last year's comparison adds about 30 again. Later days get a 429 and drop out of the chart, the 30-day rain total counts them as 0, and nothing retries them. The limit is per server instance, so it won't happen every time. Not confirmed in production logs.
-
-- File: `src/hooks/useTrendsData.js:71`, `api/weather.js:11`
-- Impact: user-visible (missing days, low totals)
-
 **Pressing Enter in search can pick a place from the previous query**
 
 Old suggestions stay until the new search returns. Type "Portland", change it to "Paris" and press Enter at once: it selects Portland.

@@ -13,7 +13,7 @@ const EMPTY_MODEL = { key: null, days: {} };
 // hook decides what to request and when the chart is loading. `obsTime` is the
 // latest reading's time: it moves every few minutes, which keeps today's figures
 // fresh while the tab stays open.
-export function useTrendsData({ stationId, lat = null, lon = null, obsTime = null, range, metric, showYoY, fetchHistory, fetchHistoryRecent, fetchHistoryDaily }) {
+export function useTrendsData({ stationId, lat = null, lon = null, obsTime = null, range, metric, showYoY, fetchHistory, fetchHistoryRecent, fetchHistoryDays }) {
   const [loading, setLoading] = useState(false);
   const [yoy, setYoy] = useState(EMPTY_YOY);
   const [precipModel, setPrecipModel] = useState(EMPTY_MODEL);
@@ -53,12 +53,6 @@ export function useTrendsData({ stationId, lat = null, lon = null, obsTime = nul
     return () => { cancelled = true; };
   }, [stationId, fetchHistory, todayKey, obsTime]);
 
-  // The 7-day rainfall bars are always shown, whatever the range.
-  useEffect(() => {
-    if (!stationId) return;
-    keys.last7.forEach(k => fetchHistoryDaily(k));
-  }, [stationId, fetchHistoryDaily, keys]);
-
   // The chart's data for the selected range. Only the latest run clears
   // `loading`: an earlier range finishing must not reveal a half-loaded chart.
   const recentAtRef = useRef(0); // when the rolling 24 hours were last requested
@@ -68,11 +62,11 @@ export function useTrendsData({ stationId, lat = null, lon = null, obsTime = nul
     if (range === '24h') recentAtRef.current = Date.now();
     const tasks = range === '24h'
       ? [fetchHistoryRecent(), ...(showYoY ? [fetchHistory(keys.hourlyLy.today), fetchHistory(keys.hourlyLy.yesterday)] : [])]
-      : [...keys.rangeKeys, ...(showYoY ? keys.lyRangeKeys : [])].map(k => fetchHistoryDaily(k));
+      : [fetchHistoryDays([...keys.rangeKeys, ...(showYoY ? keys.lyRangeKeys : [])])];
     setLoading(true);
     Promise.all(tasks).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [stationId, range, showYoY, keys, fetchHistory, fetchHistoryRecent, fetchHistoryDaily]);
+  }, [stationId, range, showYoY, keys, fetchHistory, fetchHistoryRecent, fetchHistoryDays]);
 
   // Keep the rolling 24 hours moving while the tab is open, behind the chart that
   // is already drawn. (The 7- and 30-day ranges read today's summary, which App
@@ -85,11 +79,20 @@ export function useTrendsData({ stationId, lat = null, lon = null, obsTime = nul
     fetchHistoryRecent();
   }, [stationId, range, obsTime, fetchHistoryRecent]);
 
-  // Last year's rain for the rainfall card, only when Rainfall is selected.
+  // Every day summary on screen: the last week, the selected range, and last
+  // year's when it's compared or Precipitation is selected. Cached days cost
+  // nothing, so re-running on each observation only asks again for days that
+  // failed to load. Runs after the chart's effect and joins its requests.
   useEffect(() => {
-    if (metric !== 'precip' || !stationId) return;
-    keys.lyRainKeys.forEach(k => fetchHistoryDaily(k));
-  }, [stationId, metric, keys, fetchHistoryDaily]);
+    if (!stationId) return;
+    const daily = range !== '24h';
+    fetchHistoryDays([
+      ...keys.last7,
+      ...(daily ? keys.rangeKeys : []),
+      ...(daily && showYoY ? keys.lyRangeKeys : []),
+      ...(metric === 'precip' ? keys.lyRainKeys : []),
+    ]);
+  }, [stationId, range, metric, showYoY, keys, obsTime, fetchHistoryDays]);
 
   // The weather model's days, for labelling each gauge total rain / snow /
   // snowmelt (precipType.js): this year's window and last year's, one call each.

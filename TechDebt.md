@@ -29,10 +29,10 @@ Insight keys include the date and expire after an hour, but `readInsightCache` o
 
 Recounted 2026-12-15:
 
-- Mono value (14px/500) ×5: `ForecastTab.jsx:40`, `TrendsTab.jsx:186`, `:511`, `ActivityScoreCard.jsx:39`, `SunMoonCard.jsx:10`. Two 15px variants: `ForecastTab.jsx:67`, `HeroCard.jsx:468`.
+- Mono value (14px/500) ×5: `ForecastTab.jsx:40`, `TrendsTab.jsx:187`, `:524`, `ActivityScoreCard.jsx:39`, `SunMoonCard.jsx:10`. Two 15px variants: `ForecastTab.jsx:67`, `HeroCard.jsx:468`.
 - Uppercase labels ×18 with 5 letter-spacings, in `ChangelogModal`, `TrendsTab`, `SunMoonCard`, `HeroCard`, `SettingsDrawer`, `ForecastTab`, `StationForm` and `TrendsLockedPlaceholder`.
-- Section headers ×3: `ForecastTab.jsx:227`, `:277`, `TrendsTab.jsx:343`.
-- "API source" footer ×3: `NowTab.jsx:72`, `ForecastTab.jsx:301`, `TrendsTab.jsx:533`. ForecastTab's says "TWC" even in preview, where the forecast comes from Open-Meteo.
+- Section headers ×3: `ForecastTab.jsx:227`, `:277`, `TrendsTab.jsx:351`.
+- "API source" footer ×3: `NowTab.jsx:72`, `ForecastTab.jsx:301`, `TrendsTab.jsx:546`. ForecastTab's says "TWC" even in preview, where the forecast comes from Open-Meteo.
 - Skeletons ×3: `NowTab.jsx:15`, `ForecastTab.jsx:87`, `:102`.
 - AI badge and "Updated … · refreshes hourly" ×2: `HeroCard.jsx:174`, `:229`, `ForecastTab.jsx:113`, `:126`.
 - Text inputs ×5: `StationForm.jsx:77`, `:216`, `LocationSearchInput.jsx:116`, `LocationSetup.jsx:127`, `ChangelogModal.jsx:149`.

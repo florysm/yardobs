@@ -10,7 +10,7 @@ import { todayHigh, todayLow } from '../utils/weatherCalc';
 import { yoyInsight, lyObsAtHour } from '../utils/yoyInsight';
 import {
   stats, buildHourlyRows, buildDailyRows, dayPrecip, sumPrecip, weeklyGroups, weekdayLabel,
-  todayPrecipFromRecent,
+  todayPrecipFromRecent, daysLoaded,
 } from '../utils/trends';
 import { useTrendsData } from '../hooks/useTrendsData';
 import { lastYearKey, toDateStr } from '../utils/dateUtils';
@@ -62,6 +62,7 @@ const CustomTooltip = ({ active, payload, label }) => {
 };
 
 // markers / lyMarkers: a ❄ or ≈ under a bar whose water was snow or snowmelt.
+// A null value is a bar that hasn't loaded: a dash, not an empty bar.
 function BarChart({ values, labels, lyValues = null, markers = [], lyMarkers = [], height = 70, units }) {
   const allVals = lyValues ? [...values, ...lyValues.filter(v => v != null)] : values;
   const max = Math.max(...allVals, 0.01);
@@ -80,8 +81,8 @@ function BarChart({ values, labels, lyValues = null, markers = [], lyMarkers = [
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, width: '100%' }}>
               {/* Current year */}
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                <div style={{ fontSize: 7, fontFamily: 'var(--font-mono)', lineHeight: 1, color: 'var(--accent)', visibility: v > 0 ? 'visible' : 'hidden' }}>
-                  {label(v)}
+                <div style={{ fontSize: 7, fontFamily: 'var(--font-mono)', lineHeight: 1, color: 'var(--accent)', visibility: v == null || v > 0 ? 'visible' : 'hidden' }}>
+                  {v == null ? '—' : label(v)}
                 </div>
                 <div style={{
                   width: '100%', height: curH,
@@ -197,7 +198,7 @@ function DeltaCell({ label, thisVal, lastVal, kind, units, note = null }) {
   );
 }
 
-export default function TrendsTab({ stationId, current, forecast, fetchHistory, history, fetchHistoryRecent, historyRecent, fetchHistoryDaily, historyDaily, chartColors, units }) {
+export default function TrendsTab({ stationId, current, forecast, fetchHistory, history, fetchHistoryRecent, historyRecent, fetchHistoryDays, historyDaily, chartColors, units }) {
   const [range,   setRange]   = useState('24h');
   const [metric,  setMetric]  = useState('temp');
   const [showYoY, setShowYoY] = useState(false);
@@ -206,13 +207,19 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
 
   const { loading, yoy, keys, precipModel } = useTrendsData({
     stationId, lat: current?.lat ?? null, lon: current?.lon ?? null, obsTime: current?.obsTimeLocal ?? null,
-    range, metric, showYoY, fetchHistory, fetchHistoryRecent, fetchHistoryDaily,
+    range, metric, showYoY, fetchHistory, fetchHistoryRecent, fetchHistoryDays,
   });
   const { today, rangeKeys, lyRangeKeys, last7, lyRainKeys } = keys;
 
   const chartData = range === '24h'
     ? buildHourlyRows({ historyRecent, history, metric, units, today })
     : buildDailyRows({ historyDaily, keys: rangeKeys, lyKeys: lyRangeKeys, metric, showYoY, units });
+
+  // Days the chart or totals still lack (the hook asks again with each reading).
+  const daysMissing = !loading && !daysLoaded(historyDaily, [
+    ...(range === '24h' ? [] : rangeKeys),
+    ...(range !== '24h' && showYoY ? lyRangeKeys : []),
+  ]);
 
   const metaCurrent = METRICS.find(m => m.id === metric) ?? METRICS[0];
   const { domain } = metaCurrent;
@@ -249,10 +256,11 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
   const currentPrecipTotal = isPrecip
     ? toDisplay(range === '24h' ? todayPrecipFromRecent(historyRecent, today) : sumPrecip(historyDaily, rangeKeys))
     : null;
-  const lyPrecipLoaded = isPrecip && lyRainKeys.every(k => historyDaily[k] !== undefined);
+  const lyPrecipLoaded = isPrecip && daysLoaded(historyDaily, lyRainKeys);
   const lyPrecipTotal  = lyPrecipLoaded ? toDisplay(sumPrecip(historyDaily, lyRainKeys)) : null;
 
-  const rainBars   = last7.map(k => toDisplay(dayPrecip(historyDaily, k) ?? 0));
+  // A bar is null while any of its days hasn't loaded, and 0 when the station has none.
+  const rainBars   = last7.map(k => toDisplay(sumPrecip(historyDaily, [k])));
   const rainLabels = last7.map(weekdayLabel);
   const weeks      = range === '30d' ? weeklyGroups(rangeKeys) : [];
   const weeklyRainBars   = weeks.map(g => toDisplay(sumPrecip(historyDaily, g.keys)));
@@ -293,7 +301,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
   // The 24h card's melt is today's / last year's whole gauge total, when melt.
   const currentMelt = range === '24h'
     ? (todayPrecipKind === 'melt' ? currentPrecipTotal ?? 0 : 0)
-    : toDisplay(meltIn(rangeKeys));
+    : currentPrecipTotal != null ? toDisplay(meltIn(rangeKeys)) : 0;
   const lyMelt = !lyPrecipLoaded ? 0
     : range === '24h' ? (dayKind(lyRainKeys[0]) === 'melt' ? lyPrecipTotal ?? 0 : 0)
     : toDisplay(meltIn(lyRainKeys));
@@ -444,7 +452,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
           }} />
         ) : chartData.length === 0 ? (
           <div style={{ height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--tm)', fontSize: 12 }}>
-            No data available
+            {daysMissing ? 'History didn’t load' : 'No data available'}
           </div>
         ) : metric === 'precip' && range !== '24h' ? (
           <BarChart
@@ -494,6 +502,11 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
               )}
             </LineChart>
           </ResponsiveContainer>
+        )}
+        {daysMissing && (
+          <div style={{ fontSize: 10, color: 'var(--tm)', marginTop: 2 }}>
+            Some days haven't loaded. Trying again with the next reading.
+          </div>
         )}
         {metric === 'precip' && range !== '24h' && !loading && hasMarkers && (
           <div style={{ fontSize: 10, color: 'var(--tm)', marginTop: 2 }}>

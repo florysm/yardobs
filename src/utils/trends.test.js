@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  trailingDayKeys, lastYearKeys, weekdayLabel, dayPrecip, sumPrecip, weeklyGroups,
+  trailingDayKeys, lastYearKeys, weekdayLabel, dayPrecip, sumPrecip, daysLoaded, weeklyGroups,
   fixMidnightReset, stats, summarize, buildHourlyRows, buildDailyRows,
   hourlyLastYearKeys, todayPrecipFromRecent, tempAtHour,
 } from './trends';
@@ -32,10 +32,17 @@ describe('date keys', () => {
 
 describe('rain totals', () => {
   const historyDaily = { '20261116': day('2026-11-16', 60, 40, 0.25), '20261117': day('2026-11-17', 60, 40, 0.1) };
-  it('reads a day and sums a range, treating missing days as 0', () => {
+  it('reads a day and sums a range', () => {
     expect(dayPrecip(historyDaily, '20261116')).toBe(0.25);
     expect(dayPrecip(historyDaily, '20261101')).toBeNull();
-    expect(sumPrecip(historyDaily, ['20261115', '20261116', '20261117'])).toBeCloseTo(0.35);
+    expect(sumPrecip(historyDaily, ['20261116', '20261117'])).toBeCloseTo(0.35);
+  });
+  it('gives no total until every day is loaded; a day with no data counts as 0', () => {
+    const days = { 20261115: day('2026-11-15', 60, 40, 0.2), 20261116: [] };
+    expect(sumPrecip(days, ['20261115', '20261116'])).toBeCloseTo(0.2);
+    expect(sumPrecip(days, ['20261115', '20261117'])).toBeNull();
+    expect(daysLoaded(days, ['20261115', '20261116'])).toBe(true);
+    expect(daysLoaded(days, ['20261117'])).toBe(false);
   });
   it('takes today\'s running total from the rolling hourly history', () => {
     const recent = [hourly('2026-11-16 23:00:00', 50, 0.4), hourly('2026-11-17 08:00:00', 50, 0.05), hourly('2026-11-17 09:00:00', 50, 0.12)];

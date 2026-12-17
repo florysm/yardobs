@@ -32,6 +32,7 @@ Open-Meteo (current in preview, air quality, precipitation model) → browser di
 | `fetchHistory(dateStr)` | `/v2/pws/history/hourly?date=` | by station + YYYYMMDD; today reused for 15 min | `observations` |
 | `fetchHistoryRecent()` | `/v2/pws/observations/hourly/7day` | no (always fresh) | `observations` |
 | `fetchHistoryDaily(dateStr)` | `/v2/pws/history/daily?date=` | same cache rules (stable callback) | `observations` |
+| `fetchHistoryDays(keys)` | `/v2/pws/history/daily?startDate=&endDate=` | same cache as `fetchHistoryDaily`; only missing days are requested, as one range (`utils/historyDays.js`). Use it for more than one day: the proxy allows 30 requests per 5 minutes per IP | fills `historyDaily` |
 | `fetchForecast()` | `/v3/wx/forecast/daily/5day` (station owners; preview uses the hourly response) | state, hourly refresh | normalized by `forecastNormalize.js` |
 | `fetchHourlyForecast()` | Open-Meteo via `type=hourly-forecast` | state, hourly refresh | raw `hourly` + `daily` |
 | `fetchAirQuality()` | Open-Meteo, direct | state, hourly refresh | raw |

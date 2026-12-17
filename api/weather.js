@@ -1,6 +1,6 @@
 import { applyCors } from './lib/cors.js';
 import { clientIp, createRateLimiter } from './lib/rateLimit.js';
-import { validCoords, validStationId, validDate } from './lib/validate.js';
+import { validCoords, validStationId, validDate, validDateRange, MAX_RANGE_DAYS } from './lib/validate.js';
 
 const TWC_BASE = 'https://api.weather.com';
 
@@ -29,12 +29,15 @@ export default async function handler(req, res) {
     return res.status(429).json({ error: 'Too many requests — slow down and try again' });
   }
 
-  const { type, date, lat, lon, stationId } = req.query;
+  const { type, date, startDate, endDate, lat, lon, stationId } = req.query;
 
   // ── Input validation — reject malformed params before they reach upstream URLs
   if (!validCoords(lat, lon)) return res.status(400).json({ error: 'Invalid coordinates' });
   if (!validStationId(stationId)) return res.status(400).json({ error: 'Invalid station ID' });
   if (!validDate(date)) return res.status(400).json({ error: 'Invalid date' });
+  if (!validDateRange(startDate, endDate)) {
+    return res.status(400).json({ error: `Invalid date range — send startDate and endDate, at most ${MAX_RANGE_DAYS} days` });
+  }
 
   // Every TWC/PWS endpoint uses the caller's own key (sent as X-TWC-Key by
   // station owners). There is deliberately no server-side fallback key: preview
@@ -65,10 +68,13 @@ export default async function handler(req, res) {
       if (!stationId) return res.status(400).json({ error: 'stationId required' });
       url = `${TWC_BASE}/v2/pws/observations/hourly/7day?stationId=${stationId}&format=json&units=e&numericPrecision=decimal&apiKey=${apiKey}`;
       break;
-    case 'history-daily':
-      if (!stationId || !date) return res.status(400).json({ error: 'stationId and date required' });
-      url = `${TWC_BASE}/v2/pws/history/daily?stationId=${stationId}&format=json&units=e&numericPrecision=decimal&date=${date}&apiKey=${apiKey}`;
+    case 'history-daily': {
+      // One day (`date`), or a range in one request (`startDate` + `endDate`).
+      if (!stationId || !(date || startDate)) return res.status(400).json({ error: 'stationId and date (or startDate and endDate) required' });
+      const when = startDate ? `startDate=${startDate}&endDate=${endDate}` : `date=${date}`;
+      url = `${TWC_BASE}/v2/pws/history/daily?stationId=${stationId}&format=json&units=e&numericPrecision=decimal&${when}&apiKey=${apiKey}`;
       break;
+    }
     case 'forecast':
       if (!lat || !lon) return res.status(400).json({ error: 'lat and lon required' });
       url = `${TWC_BASE}/v3/wx/forecast/daily/5day?geocode=${lat},${lon}&format=json&units=e&language=en-US&apiKey=${apiKey}`;

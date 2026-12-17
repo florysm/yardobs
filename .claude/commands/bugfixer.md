@@ -42,5 +42,6 @@ Fix one bug from `KnownBugs.md`, verify the build, and remove the resolved entry
 ## Project context
 
 - No auth layer: no Supabase, Bearer tokens, `api/settings.js`, or `api/lib/crypto.js`. The TWC key is device-local (`localStorage`, sent as `x-twc-key` by `src/utils/apiFetch.js`).
-- Serverless surface: `api/weather.js` (TWC/Open-Meteo/NWS proxy), `api/insight.js` (Claude insights), `api/lib/{cors,sanitize,validate,insightPersona}.js`.
+- Serverless surface: `api/weather.js` (TWC/Open-Meteo/NWS proxy), `api/insight.js` (Claude insights), `api/client-error.js` (error reports → function log), `api/lib/{cors,sanitize,validate,insightPersona,rateLimit}.js`.
 - React 19 + Recharts 2. Recharts 2 resolves children with `react-is@18`, which can't see inside React 19 fragments — never wrap chart children (`<Line>`, `<Bar>`, …) in `<>…</>`; use keyed arrays (see `TrendsTab.jsx`).
+- iOS 10 Safari is supported (legacy bundle + `src/polyfills.js`): no flex `gap` as the only spacing, no `inset`, no flex directly on `<button>` in the Dashboard, Settings or first-run screens.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeAlerts, severityColor, severityRank } from './alerts';
+import { normalizeAlerts, alertsAfterError, severityColor, severityRank } from './alerts';
 
 const mk = (props) => ({ properties: { messageType: 'Alert', status: 'Actual', ...props } });
 
@@ -48,5 +48,28 @@ describe('severity helpers', () => {
   it('returns a color per severity, with a fallback', () => {
     expect(severityColor('severe')).toMatch(/^#/);
     expect(severityColor('nonsense')).toBe(severityColor('unknown'));
+  });
+});
+
+describe('alertsAfterError', () => {
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  const active = { id: 'a', expires: '2026-12-16T15:00:00Z' };
+  const ended  = { id: 'b', expires: '2026-12-16T11:00:00Z' };
+  const open   = { id: 'c', expires: null };
+
+  it('keeps alerts through a lost connection, server error, timeout or rate limit', () => {
+    for (const status of [undefined, 500, 502, 408, 429]) {
+      expect(alertsAfterError([active, open], status, now)).toEqual([active, open]);
+    }
+  });
+  it('drops alerts that have ended', () => {
+    expect(alertsAfterError([active, ended], undefined, now)).toEqual([active]);
+  });
+  it('clears them when the place is outside coverage', () => {
+    expect(alertsAfterError([active], 404, now)).toEqual([]);
+    expect(alertsAfterError(null, 400, now)).toEqual([]);
+  });
+  it('stays null when nothing had loaded, so it is tried again', () => {
+    expect(alertsAfterError(null, 502, now)).toBeNull();
   });
 });

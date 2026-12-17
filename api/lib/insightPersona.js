@@ -43,8 +43,8 @@ export function aqiLine(aqi) {
 export function sharedRules() {
   return [
     'Use only the facts you are given. Never invent a value, a time, or a trend; if something is not in the data, leave it out.',
-    'A "raining now" figure is what is falling right now; forecast rain is a risk to plan around, not a present condition.',
-    `Describe rain chances with these words: ${rainGuide()}. Use the words the data gives rather than a stronger one.`,
+    'A "raining now" or "snowing now" figure is what is falling right now; forecast rain or snow is a risk to plan around, not a present condition.',
+    `Describe rain chances with these words: ${rainGuide()}. Use the words the data gives rather than a stronger one; when it says snow, or rain or snow, say that and never just rain.`,
     'Where a characterization is prescribed for a value, use it verbatim rather than a more flattering synonym.',
     timeNamingRules(),
     'Plain sentences only: no bullets, headers, markdown, or sign-off phrases.',

@@ -9,9 +9,9 @@ import { HourlyCard, DailyCard } from './ForecastTab';
 import { buildHours, buildDays } from '../utils/forecastView';
 import { placeClock, placeTimeZone } from '../utils/placeTime';
 import { fmt, fmtClockTime, aqiCategory } from '../utils/format';
-import { beaufort } from '../utils/weatherCalc';
+import { beaufort, todayHigh, todayLow } from '../utils/weatherCalc';
 import { formatTempParts, formatWindParts, formatPrecipTotal, convertTemp } from '../utils/units';
-import { precipNote } from '../utils/precipType';
+import { precipNote } from '../utils/precipWords';
 import { freshness, nextLocalHour, toDateStr } from '../utils/dateUtils';
 import {
   DASHBOARD_SIZES, SIZE_LABELS, resolveDashboardSize, FIT, FIT_MIN_WIDTH, FIT_MAX_STEPS, MAX_FIT_SCALE, nextFit,
@@ -273,10 +273,8 @@ function TodaySoFar({ stationId, fetchHistory, lastUpdated, current, high, low, 
 
   if (!stationId) return null;
   const now = current?.temp ?? null;
-  const hi = [high, now].filter(v => v != null);
-  const lo = [low, now].filter(v => v != null);
-  const hiParts = formatTempParts(hi.length ? Math.max(...hi) : null, units);
-  const loParts = formatTempParts(lo.length ? Math.min(...lo) : null, units);
+  const hiParts = formatTempParts(todayHigh(null, high, now), units);
+  const loParts = formatTempParts(todayLow(null, low, now), units);
   const samples = (obs ?? [])
     .map(o => ({ minute: minuteOfDay(o.obsTimeLocal), value: convertTemp(o.imperial?.tempAvg ?? null, units) }))
     .filter(p => p.minute != null && p.value != null && !isNaN(p.value));
@@ -398,6 +396,7 @@ export default function DashboardView({
               fetchHistoryDaily={fetchHistoryDaily}
               hourlyForecast={hourlyForecast}
               units={units}
+              forecastOnly={isPreviewProfile(profile) || isExploring(profile)}
             />
             {layout.sunMoon && (
               <div style={{ marginTop: 16 }}>
@@ -435,6 +434,7 @@ export default function DashboardView({
                       isSelected={false}
                       currentTemp={current?.temp ?? null}
                       todayObservedHigh={todayObservedHigh}
+                      todayObservedLow={todayObservedLow}
                       units={units}
                     />
                   ))}
@@ -444,7 +444,7 @@ export default function DashboardView({
               )}
             </div>
 
-            {layout.today && stationId && (
+            {layout.today && stationId && !isExploring(profile) && (
               <div className="dash-section">
                 <SectionTitle>Today so far</SectionTitle>
                 <Optional><TodaySoFar

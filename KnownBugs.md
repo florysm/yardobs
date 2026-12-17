@@ -1,6 +1,6 @@
 # Known Bugs
 
-Last updated: 2026-11-17
+Last updated: 2026-12-16
 
 <!-- Run /bugtracker to populate this file. Run /bugfixer to fix one item. -->
 
@@ -13,4 +13,4 @@ What goes wrong, why, and under what condition.
 - Impact: [user-visible / data loss / silent failure / crash]
 -->
 
-No open bugs.
+None known.

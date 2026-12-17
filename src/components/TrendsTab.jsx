@@ -2,19 +2,20 @@ import { useState, useEffect } from 'react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
-import { fmtTimeTick } from '../utils/format';
+import { fixed, fmtTimeTick } from '../utils/format';
 import {
   UNITS, convertTemp, convertPrecip, tempUnitLabel, precipDigits, precipUnitLabel, formatPrecipValue,
 } from '../utils/units';
-import { todayHigh } from '../utils/weatherCalc';
+import { todayHigh, todayLow } from '../utils/weatherCalc';
 import { yoyInsight, lyObsAtHour } from '../utils/yoyInsight';
 import {
   stats, buildHourlyRows, buildDailyRows, dayPrecip, sumPrecip, weeklyGroups, weekdayLabel,
-  todayPrecipFromRecent,
+  todayPrecipFromRecent, daysLoaded,
 } from '../utils/trends';
 import { useTrendsData } from '../hooks/useTrendsData';
-import { lastYearKey } from '../utils/dateUtils';
-import { classifyPrecip, modelDay, precipNote, precipMarker, formatSnowEstimate } from '../utils/precipType';
+import { lastYearKey, toDateStr } from '../utils/dateUtils';
+import { labelDay } from '../utils/precipType';
+import { precipNote, precipMarker, formatSnowEstimate } from '../utils/precipWords';
 
 const RANGES = [
   { id: '24h', label: '24h' },
@@ -61,6 +62,7 @@ const CustomTooltip = ({ active, payload, label }) => {
 };
 
 // markers / lyMarkers: a ❄ or ≈ under a bar whose water was snow or snowmelt.
+// A null value is a bar that hasn't loaded: a dash, not an empty bar.
 function BarChart({ values, labels, lyValues = null, markers = [], lyMarkers = [], height = 70, units }) {
   const allVals = lyValues ? [...values, ...lyValues.filter(v => v != null)] : values;
   const max = Math.max(...allVals, 0.01);
@@ -79,8 +81,8 @@ function BarChart({ values, labels, lyValues = null, markers = [], lyMarkers = [
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, width: '100%' }}>
               {/* Current year */}
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                <div style={{ fontSize: 7, fontFamily: 'var(--font-mono)', lineHeight: 1, color: 'var(--accent)', visibility: v > 0 ? 'visible' : 'hidden' }}>
-                  {label(v)}
+                <div style={{ fontSize: 7, fontFamily: 'var(--font-mono)', lineHeight: 1, color: 'var(--accent)', visibility: v == null || v > 0 ? 'visible' : 'hidden' }}>
+                  {v == null ? '—' : label(v)}
                 </div>
                 <div style={{
                   width: '100%', height: curH,
@@ -183,20 +185,20 @@ function DeltaCell({ label, thisVal, lastVal, kind, units, note = null }) {
     <div style={{ textAlign: 'center', padding: '6px 4px' }}>
       <div style={{ fontSize: 9, color: 'var(--tm)', textTransform: 'uppercase', letterSpacing: 1 }}>{label}</div>
       <div style={{ fontFamily: 'var(--font-mono)', fontSize: 14, color: 'var(--tp)', marginTop: 3, fontWeight: 500 }}>
-        {cThis != null ? `${cThis.toFixed(digits)}${unit}` : '—'}
+        {cThis != null ? `${fixed(cThis, digits)}${unit}` : '—'}
       </div>
       <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--tm)', marginTop: 1 }}>
-        {cLast != null ? `LY: ${cLast.toFixed(digits)}${unit}` : ''}
+        {cLast != null ? `LY: ${fixed(cLast, digits)}${unit}` : ''}
       </div>
       {delta != null && (
-        <div style={{ fontSize: 11, marginTop: 3, fontWeight: 500, color }}>{sign}{Number(delta).toFixed(digits)}{unit}</div>
+        <div style={{ fontSize: 11, marginTop: 3, fontWeight: 500, color }}>{sign}{fixed(delta, digits)}{unit}</div>
       )}
       {note && <div style={{ fontSize: 9, marginTop: 3, color: 'var(--tm)', lineHeight: 1.3 }}>{note}</div>}
     </div>
   );
 }
 
-export default function TrendsTab({ stationId, current, forecast, fetchHistory, history, fetchHistoryRecent, historyRecent, fetchHistoryDaily, historyDaily, chartColors, units }) {
+export default function TrendsTab({ stationId, current, forecast, fetchHistory, history, fetchHistoryRecent, historyRecent, fetchHistoryDays, historyDaily, chartColors, units }) {
   const [range,   setRange]   = useState('24h');
   const [metric,  setMetric]  = useState('temp');
   const [showYoY, setShowYoY] = useState(false);
@@ -204,14 +206,20 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
   useEffect(() => { setShowYoY(false); }, [metric, range]);
 
   const { loading, yoy, keys, precipModel } = useTrendsData({
-    stationId, lat: current?.lat ?? null, lon: current?.lon ?? null,
-    range, metric, showYoY, fetchHistory, fetchHistoryRecent, fetchHistoryDaily,
+    stationId, lat: current?.lat ?? null, lon: current?.lon ?? null, obsTime: current?.obsTimeLocal ?? null,
+    range, metric, showYoY, fetchHistory, fetchHistoryRecent, fetchHistoryDays,
   });
   const { today, rangeKeys, lyRangeKeys, last7, lyRainKeys } = keys;
 
   const chartData = range === '24h'
     ? buildHourlyRows({ historyRecent, history, metric, units, today })
     : buildDailyRows({ historyDaily, keys: rangeKeys, lyKeys: lyRangeKeys, metric, showYoY, units });
+
+  // Days the chart or totals still lack (the hook asks again with each reading).
+  const daysMissing = !loading && !daysLoaded(historyDaily, [
+    ...(range === '24h' ? [] : rangeKeys),
+    ...(range !== '24h' && showYoY ? lyRangeKeys : []),
+  ]);
 
   const metaCurrent = METRICS.find(m => m.id === metric) ?? METRICS[0];
   const { domain } = metaCurrent;
@@ -230,12 +238,11 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
 
   // What each day's gauge total was (rain, snow, snowmelt), labelled the same
   // way as the AI briefing labels it (precipType.js).
-  const kindOf = (key, gauge, low, hourly = history?.[key] ?? null) =>
-    classifyPrecip({ gauge, low, hourly, model: modelDay(precipModel, key) });
-  const dayKind = key => {
-    const d = historyDaily[key]?.[0]?.imperial;
-    return d ? kindOf(key, d.precipTotal, d.tempLow) : null;
-  };
+  // Today's is worked out once for the whole app (useTodayPrecipKind).
+  const todayPrecipKind = current?.precipKind ?? null;
+  const labelOf = (key, hourly = history?.[key] ?? null) =>
+    labelDay({ key, daily: historyDaily[key]?.[0]?.imperial, hourly, modelDays: precipModel });
+  const dayKind = key => (key === toDateStr(today) ? todayPrecipKind : labelOf(key).kind);
   const meltIn = dayKeys => dayKeys.reduce((sum, k) => sum + (dayKind(k) === 'melt' ? dayPrecip(historyDaily, k) ?? 0 : 0), 0);
   // A week's marker: snow outranks snowmelt.
   const weekMarker = dayKeys => {
@@ -249,10 +256,11 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
   const currentPrecipTotal = isPrecip
     ? toDisplay(range === '24h' ? todayPrecipFromRecent(historyRecent, today) : sumPrecip(historyDaily, rangeKeys))
     : null;
-  const lyPrecipLoaded = isPrecip && lyRainKeys.every(k => historyDaily[k] !== undefined);
+  const lyPrecipLoaded = isPrecip && daysLoaded(historyDaily, lyRainKeys);
   const lyPrecipTotal  = lyPrecipLoaded ? toDisplay(sumPrecip(historyDaily, lyRainKeys)) : null;
 
-  const rainBars   = last7.map(k => toDisplay(dayPrecip(historyDaily, k) ?? 0));
+  // A bar is null while any of its days hasn't loaded, and 0 when the station has none.
+  const rainBars   = last7.map(k => toDisplay(sumPrecip(historyDaily, [k])));
   const rainLabels = last7.map(weekdayLabel);
   const weeks      = range === '30d' ? weeklyGroups(rangeKeys) : [];
   const weeklyRainBars   = weeks.map(g => toDisplay(sumPrecip(historyDaily, g.keys)));
@@ -281,10 +289,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
   const lyCurrentTemp = lyCurrentObs?.imperial?.tempAvg ?? lyCurrentObs?.imperial?.tempHigh ?? null;
   const forecastHighToday = forecast?.[0]?.tempMax ?? null;
   const lyKey          = lastYearKey(now);
-  // Today's label is worked out once for the whole app (useTodayPrecipKind).
-  const todayPrecipKind = current?.precipKind ?? null;
-  const lyPrecipKind = lySum ? kindOf(lyKey, lySum.precipTotal, lySum.tempLow, yoy.lyRaw) : null;
-  const lySnowCm = modelDay(precipModel, lyKey)?.snowCm ?? null;
+  const { kind: lyPrecipKind, snowCm: lySnowCm } = lySum ? labelOf(lyKey, yoy.lyRaw) : { kind: null, snowCm: null };
   const todayNote = precipNote(todayPrecipKind, current?.snowCm, units, { soFar: true });
   const lyNote    = precipNote(lyPrecipKind, lySnowCm, units);
   const yoyPrecipNote = [todayNote && `Today: ${todayNote}`, lyNote && `LY: ${lyNote}`]
@@ -296,11 +301,12 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
   // The 24h card's melt is today's / last year's whole gauge total, when melt.
   const currentMelt = range === '24h'
     ? (todayPrecipKind === 'melt' ? currentPrecipTotal ?? 0 : 0)
-    : toDisplay(meltIn(rangeKeys));
+    : currentPrecipTotal != null ? toDisplay(meltIn(rangeKeys)) : 0;
   const lyMelt = !lyPrecipLoaded ? 0
     : range === '24h' ? (dayKind(lyRainKeys[0]) === 'melt' ? lyPrecipTotal ?? 0 : 0)
     : toDisplay(meltIn(lyRainKeys));
   const todayDisplayHigh  = todayHigh(forecastHighToday, todaySum?.tempHigh, current?.temp);
+  const todayDisplayLow   = todayLow(null, todaySum?.tempLow, current?.temp);
   const note = yoyInsight({
     currentTemp:   current?.temp,
     todayPrecip:   current?.precipTotal,
@@ -308,7 +314,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
     lyDailyHigh:   lySum?.tempHigh,
     lyDailyPrecip: lySum?.precipTotal,
     forecastHigh:  forecastHighToday,
-    todayHigh:     todaySum?.tempHigh,
+    todayHigh:     todayHigh(null, todaySum?.tempHigh, current?.temp),
     units,
     todayPrecipKind,
     lyPrecipKind,
@@ -327,7 +333,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8 }}>
             <DeltaCell label="Current"  thisVal={current?.temp}        lastVal={lyCurrentTemp}      kind="temp"   units={units} />
             <DeltaCell label="High"     thisVal={todayDisplayHigh}     lastVal={lySum?.tempHigh}    kind="temp"   units={units} />
-            <DeltaCell label="Low"      thisVal={todaySum?.tempLow}    lastVal={lySum?.tempLow}     kind="temp"   units={units} />
+            <DeltaCell label="Low"      thisVal={todayDisplayLow}      lastVal={lySum?.tempLow}     kind="temp"   units={units} />
             <DeltaCell label="Precip"   thisVal={current?.precipTotal} lastVal={lySum?.precipTotal} kind="precip" units={units} note={yoyPrecipNote} />
           </div>
           {note && (
@@ -446,7 +452,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
           }} />
         ) : chartData.length === 0 ? (
           <div style={{ height: 160, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--tm)', fontSize: 12 }}>
-            No data available
+            {daysMissing ? 'History didn’t load' : 'No data available'}
           </div>
         ) : metric === 'precip' && range !== '24h' ? (
           <BarChart
@@ -497,6 +503,11 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
             </LineChart>
           </ResponsiveContainer>
         )}
+        {daysMissing && (
+          <div style={{ fontSize: 10, color: 'var(--tm)', marginTop: 2 }}>
+            Some days haven't loaded. Trying again with the next reading.
+          </div>
+        )}
         {metric === 'precip' && range !== '24h' && !loading && hasMarkers && (
           <div style={{ fontSize: 10, color: 'var(--tm)', marginTop: 2 }}>
             ❄ snow or ice, counted as it melted · ≈ likely snowmelt, not new precipitation
@@ -511,7 +522,7 @@ export default function TrendsTab({ stationId, current, forecast, fetchHistory, 
             <div key={label} className="y-stat">
               <div style={{ fontSize: 9, color: 'var(--tm)', letterSpacing: 1, textTransform: 'uppercase' }}>{label}</div>
               <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--tp)', fontFamily: 'var(--font-mono)', marginTop: 2 }}>
-                {val != null ? `${val.toFixed(digits)}${unit}` : '—'}
+                {val != null ? `${fixed(val, digits)}${unit}` : '—'}
               </div>
             </div>
           ))}

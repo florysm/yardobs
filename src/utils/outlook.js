@@ -3,6 +3,8 @@
 import { dayPartName, rainTerm, shortHour } from './insightVocab.js';
 import { convertTemp, formatWind } from './units.js';
 import { toISODate } from './dateUtils.js';
+import { forecastHourKind, forecastNoun } from './precipWords.js';
+import { wmoToTwc } from './weatherIcons.js';
 
 // The shared facts layer behind all three AI cards. Each card answers a
 // different question, but they all read the forecast through these functions,
@@ -41,9 +43,12 @@ function rainPhrase(hours) {
   // "from 11p" marks when it reaches the stated likelihood — "rain likely from
   // 11p", not the hour it first crept past 30%. Omitted when that's the start of
   // the period, whose own label already says when.
-  const first = hours.find(x => x.prob != null && rainTerm(x.prob) === term).hour;
+  const atPeak = hours.filter(x => x.prob != null && rainTerm(x.prob) === term);
+  const first = atPeak[0].hour;
   const from = first !== hours[0].hour ? ` from ${shortHour(first)}` : '';
-  return `${term} ${peak}%${from}`;
+  // Rain, snow or either, by the hours that carry the stated likelihood.
+  const noun = forecastNoun(atPeak.map(x => forecastHourKind(wmoToTwc(x.code), x.temp)));
+  return `${rainTerm(peak, noun)} ${peak}%${from}`;
 }
 
 /**
@@ -69,7 +74,7 @@ export function buildDayOutlook(hf, dateStr, units, { fromHour = 0 } = {}) {
       part = { name, hours: [] };
       parts.push(part);
     }
-    part.hours.push({ hour, temp: h.temperature_2m?.[i], prob: h.precipitation_probability?.[i] });
+    part.hours.push({ hour, temp: h.temperature_2m?.[i], prob: h.precipitation_probability?.[i], code: h.weathercode?.[i] });
   });
   if (!parts.length) return null;
 
@@ -117,7 +122,7 @@ export function buildLookahead(hf, units, now = new Date(), hours = 3) {
   // The current hour is excluded: the card already has what's falling right now.
   const ahead = [];
   for (let i = start + 1; i <= end; i++) {
-    ahead.push({ hour: hourOf(h.time[i]), prob: h.precipitation_probability?.[i] });
+    ahead.push({ hour: hourOf(h.time[i]), temp: h.temperature_2m?.[i], prob: h.precipitation_probability?.[i], code: h.weathercode?.[i] });
   }
   const rain = rainPhrase(ahead);
   if (rain && rain !== 'dry') facts.push(rain);

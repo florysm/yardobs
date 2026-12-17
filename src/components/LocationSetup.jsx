@@ -13,18 +13,21 @@ export default function LocationSetup({ onResolved, onSetupLink }) {
       setStage('denied');
       return;
     }
+    // Leaving this screen (a pasted setup link, say) while the lookup is still
+    // running must drop its answer, or it would replace the station just saved.
+    let cancelled = false;
     const timer = setTimeout(() => {
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
           const { latitude: lat, longitude: lon } = pos.coords;
           const label = await reverseGeocode(lat, lon);
-          onResolved(lat, lon, label);
+          if (!cancelled) onResolved(lat, lon, label);
         },
-        () => setStage('denied'),
+        () => { if (!cancelled) setStage('denied'); },
         { timeout: 10000 }
       );
     }, 500);
-    return () => clearTimeout(timer);
+    return () => { cancelled = true; clearTimeout(timer); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const containerStyle = {

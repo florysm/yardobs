@@ -1,4 +1,5 @@
 import { keyExpiryStatus, expiryMessage, KEY_RENEW_URL } from '../utils/keyExpiry';
+import { tint } from '../utils/tint';
 
 // Reminder strip for station owners whose recorded TWC key expiration date is
 // within two weeks (amber) or has passed (red). Renders nothing otherwise.
@@ -20,16 +21,16 @@ export default function KeyExpiryBanner({ keyExpires, onOpenSettings }) {
       role="status"
       style={{
         borderLeft: `4px solid ${color}`,
-        background: `color-mix(in srgb, ${color} 14%, transparent)`,
+        background: tint(color, 0.14),
         padding: '8px 20px 8px 16px', margin: '0 0 4px',
       }}
     >
-      <div style={{ display: 'flex', gap: 8, fontSize: 12.5, fontWeight: 600, color, lineHeight: 1.4 }}>
-        <span aria-hidden="true" style={{ fontSize: 14 }}>🔑</span>
+      <div style={{ display: 'flex', fontSize: 12.5, fontWeight: 600, color, lineHeight: 1.4 }}>
+        <span aria-hidden="true" style={{ fontSize: 14, marginRight: 8 }}>🔑</span>
         <span>{message}</span>
       </div>
-      <div style={{ display: 'flex', gap: 8, marginTop: 6, paddingLeft: 22 }}>
-        <a href={KEY_RENEW_URL} target="_blank" rel="noopener noreferrer" style={linkStyle}>Renew key ↗</a>
+      <div style={{ display: 'flex', marginTop: 6, paddingLeft: 22 }}>
+        <a href={KEY_RENEW_URL} target="_blank" rel="noopener noreferrer" style={{ ...linkStyle, marginRight: 8 }}>Renew key ↗</a>
         <button type="button" onClick={onOpenSettings} style={linkStyle}>Update in Settings</button>
       </div>
     </div>

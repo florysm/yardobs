@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cleanKey, keyShapeHint, buildDeviceLink, readDeviceLink, readPastedLink, linkOrigin, isSetupHash, setupFingerprint } from './deviceSetup';
+import { cleanKey, keyShapeHint, buildDeviceLink, readDeviceLink, readPastedLink, linkOrigin, isSetupHash, setupFingerprint, setupLinkState } from './deviceSetup';
 
 const KEY = 'e1f10a1e78da46f5b10a1e78da96f525';
 
@@ -98,5 +98,17 @@ describe('setupFingerprint', () => {
     expect(setupFingerprint(a)).toBe(setupFingerprint(a));
     expect(setupFingerprint(a)).not.toBe(setupFingerprint(b));
     expect(setupFingerprint(a)).not.toContain(KEY);
+  });
+});
+
+describe('setupLinkState', () => {
+  const hash = new URL(buildDeviceLink('https://yardobs.app', { stationId: 'KXYZ123', key: KEY })).hash;
+  it('tells a good link from a damaged one and from no link', () => {
+    expect(setupLinkState(hash)).toBe('ok');
+    expect(setupLinkState(hash.slice(0, -9))).toBe('damaged');
+    expect(setupLinkState('#setup=')).toBe('damaged');
+    expect(setupLinkState('#setup&station=KXYZ123')).toBe('damaged');
+    expect(setupLinkState('')).toBeNull();
+    expect(setupLinkState('#dashboard')).toBeNull();
   });
 });

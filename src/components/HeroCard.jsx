@@ -8,7 +8,8 @@ import { FALLBACK_ICON } from '../utils/weatherIcons';
 import { heroCondition } from '../utils/sky';
 import { lastYearKey, toDateStr } from '../utils/dateUtils';
 import { tempAtHour } from '../utils/trends';
-import { classifyPrecip, modelDay, precipNote } from '../utils/precipType';
+import { labelDay } from '../utils/precipType';
+import { precipNote } from '../utils/precipWords';
 import { fetchPrecipModel } from '../utils/precipModel';
 import { currentDayPart } from '../utils/insightVocab';
 import { buildLookahead } from '../utils/outlook';
@@ -144,13 +145,13 @@ function SignalTag({ label, type, icon }) {
   const s = TAG_STYLES[type] ?? TAG_STYLES.neutral;
   return (
     <div style={{
-      display: 'inline-flex', alignItems: 'center', gap: 5,
+      display: 'inline-flex', alignItems: 'center', margin: '0 6px 6px 0',
       padding: '4px 10px', borderRadius: 50,
       background: s.bg, border: `1px solid ${s.border}`, color: s.text,
       fontSize: 11, fontWeight: 500, whiteSpace: 'nowrap',
       backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)',
     }}>
-      {TAG_ICONS[icon] ?? TAG_ICONS['circle-check']}
+      <span style={{ display: 'inline-flex', marginRight: 5 }}>{TAG_ICONS[icon] ?? TAG_ICONS['circle-check']}</span>
       {label}
     </div>
   );
@@ -159,7 +160,8 @@ function SignalTag({ label, type, icon }) {
 // ── Insight view ──────────────────────────────────────────────────────────────
 
 
-function InsightView({ insight, isLoading, toggle }) {
+// Spacing here is margins, not flex gap, which iOS 10 ignores.
+function InsightView({ insight, isLoading, toggle, forecastOnly }) {
   const eyebrow = (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
       <div>
@@ -168,10 +170,10 @@ function InsightView({ insight, isLoading, toggle }) {
           color: 'var(--hero-ts)', fontWeight: 500,
           textShadow: 'var(--hero-text-shadow)',
         }}>
-          {insight?._sourceType === SOURCE_TYPES.FORECAST_MODEL ? 'Forecast for your area' : 'Your backyard today'}
+          {forecastOnly ? 'Forecast for your area' : 'Your backyard today'}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 3, fontSize: 9, letterSpacing: '1.5px', textTransform: 'uppercase', fontWeight: 600, color: 'var(--hero-dim)' }}>
-          <div className="live-dot" style={{ background: 'var(--hero-dim)' }} />
+        <div style={{ display: 'flex', alignItems: 'center', marginTop: 3, fontSize: 9, letterSpacing: '1.5px', textTransform: 'uppercase', fontWeight: 600, color: 'var(--hero-dim)' }}>
+          <div className="live-dot" style={{ background: 'var(--hero-dim)', marginRight: 4 }} />
           AI
         </div>
       </div>
@@ -184,12 +186,12 @@ function InsightView({ insight, isLoading, toggle }) {
       <>
         {eyebrow}
         <div style={{ fontSize: 14, color: 'var(--hero-dim)', fontStyle: 'italic', lineHeight: 1.65, marginBottom: 16, textShadow: 'var(--hero-text-shadow)' }}>
-          Analyzing your station data…
+          {forecastOnly ? 'Analyzing the forecast…' : 'Analyzing your station data…'}
         </div>
-        <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
+        <div style={{ display: 'flex', marginBottom: 16 }}>
           {[88, 106, 96].map((w, i) => (
             <div key={i} style={{
-              height: 24, width: w, borderRadius: 50,
+              height: 24, width: w, borderRadius: 50, marginRight: 6,
               background: 'var(--hero-skel)',
               border: '1px solid var(--hero-skel)',
             }} />
@@ -215,7 +217,7 @@ function InsightView({ insight, isLoading, toggle }) {
             {insight.narrative}
           </p>
           {insight.tags?.length > 0 && (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', margin: '0 -6px 8px 0' }}>
               {insight.tags.map((tag, i) => <SignalTag key={i} {...tag} />)}
             </div>
           )}
@@ -236,7 +238,7 @@ function InsightView({ insight, isLoading, toggle }) {
 
 // `dashboard` shows conditions and the AI briefing together, with no toggle,
 // for a tablet left on a stand (DashboardView).
-export default function HeroCard({ current, isLoading, onLongPress, stationId, fetchHistory, fetchHistoryDaily, hourlyForecast, units, dashboard = false, briefing = true }) {
+export default function HeroCard({ current, isLoading, onLongPress, stationId, fetchHistory, fetchHistoryDaily, hourlyForecast, units, dashboard = false, briefing = true, forecastOnly = false }) {
   const [showHint,      setShowHint]      = useState(false);
   const [view,          setView]          = useState('conditions');
   const [contentFade,   setContentFade]   = useState(true);
@@ -271,9 +273,10 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
   // few hours" are that place's (see placeTime.js).
   const clock = placeClock(placeTimeZone(hourlyForecast));
   const period = currentDayPart(clock.wall);
-  const { data: insight, loading: insightLoading } = useInsight({
+  const { data: savedInsight, loading: insightLoading } = useInsight({
     storageKey: STORAGE_KEYS.insightKey(insightId, clock.date, period, units),
-    enabled: ((dashboard && briefing) || view === 'insights') && !!current && !!hourlyForecast,
+    // Not before today's gauge total is labelled, or a thaw is briefed as rain.
+    enabled: ((dashboard && briefing) || view === 'insights') && !!current && !current.precipPending && !!hourlyForecast,
     deps: [current, stationId, fetchHistory, fetchHistoryDaily, hourlyForecast],
     buildBody: async () => {
       // Forecast-model data (preview, Explore) has no station history to compare.
@@ -298,8 +301,7 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
         yoyHourTemp = tempAtHour(hourly, clock.hour);
         const lyDay = yoyReadings[0]?.imperial;
         if (lyDay) {
-          yoyPrecipKind = classifyPrecip({ gauge: lyDay.precipTotal, low: lyDay.tempLow, hourly, model: modelDay(lyModel, lyKey) });
-          yoySnowCm = lyModel?.[lyKey]?.snowCm ?? null;
+          ({ kind: yoyPrecipKind, snowCm: yoySnowCm } = labelDay({ key: lyKey, daily: lyDay, hourly, modelDays: lyModel }));
         }
       }
       return {
@@ -315,14 +317,18 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
     accept: json => (json?.narrative ? {
       ...json,
       updatedAt: fmtClockTime(new Date()),
-      _sourceType: current?.sourceType,
     } : null),
   });
+
+  // Between places there are no readings; useInsight still holds the last place's.
+  const insight = current ? savedInsight : null;
+
+  const briefingLoading = insightLoading || isLoading || !!current?.precipPending;
 
   const derived = heroCondition(current);
 
   const icon      = derived?.icon  ?? FALLBACK_ICON;
-  const condition = derived?.label ?? 'Loading…';
+  const condition = derived?.label ?? (isLoading ? 'Loading…' : 'Unavailable');
 
   const windLabel = current
     ? formatWindWithCompass(current.windSpeed, current.windDir, units)
@@ -449,7 +455,7 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
             {/* 3-stat footer strip */}
             <div style={{
               display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: 1,
+              gridGap: 1, // not `gap`: iOS 10 only knows the old name
               borderRadius: 14, overflow: 'hidden',
             }}>
               {[
@@ -468,10 +474,10 @@ export default function HeroCard({ current, isLoading, onLongPress, stationId, f
         )}
         {dashboard ? briefing && (
           <div style={{ marginTop: 22, paddingTop: 20, borderTop: '1px solid var(--hero-skel)' }}>
-            <InsightView insight={insight} isLoading={insightLoading} toggle={null} />
+            <InsightView insight={insight} isLoading={briefingLoading} forecastOnly={forecastOnly} toggle={null} />
           </div>
         ) : view === 'insights' && (
-          <InsightView insight={insight} isLoading={insightLoading} toggle={togglePill} />
+          <InsightView insight={insight} isLoading={briefingLoading} forecastOnly={forecastOnly} toggle={togglePill} />
         )}
       </div>
     </div>

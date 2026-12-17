@@ -42,7 +42,23 @@ export function calcFeelsLike(tempF, humidity, windMph) {
 // Today's high for the forecast card: the forecast's own figure until the
 // station beats it, so a 74° reading at 2pm still shows after it cools to 68°.
 // Null when there's nothing to show.
+// Pass null for the forecast to get what has been recorded so far.
 export function todayHigh(forecastMax, observedHigh, currentTemp) {
-  const vals = [forecastMax, observedHigh, currentTemp].filter(v => typeof v === 'number' && !isNaN(v));
+  const vals = [forecastMax, observedHigh, currentTemp].filter(Number.isFinite);
   return vals.length ? Math.max(...vals) : null;
+}
+
+// Today's low, by the same rule: the live reading counts, so it can't sit above
+// the current temperature shown beside it.
+export function todayLow(forecastMin, observedLow, currentTemp) {
+  const vals = [forecastMin, observedLow, currentTemp].filter(Number.isFinite);
+  return vals.length ? Math.min(...vals) : null;
+}
+
+// An amount that fell over `intervalSeconds`, as an hourly rate. Open-Meteo's
+// `current` precipitation is the last interval's total (15 minutes, sent as
+// `interval: 900`), not a rate. Without an interval the amount is taken as hourly.
+export function hourlyRate(amount, intervalSeconds) {
+  if (amount == null) return null;
+  return intervalSeconds > 0 ? amount * (3600 / intervalSeconds) : amount;
 }

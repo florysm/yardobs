@@ -59,6 +59,10 @@ describe('hourly strip layout contract (iOS Safari)', () => {
     expect(group).toMatch(/flex-shrink:\s*0/);
   });
 
+  it('the scroll box is positioned, so the day label measures from it', () => {
+    expect(JSX).toMatch(/position: 'relative', overflowX: 'auto'/);
+  });
+
   it('ForecastTab computes explicit pixel widths for the track and each group', () => {
     expect(JSX).toContain('className="fc-hourly-track"');
     expect(JSX).toContain('className="fc-hourly-group"');

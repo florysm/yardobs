@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validCoords, validStationId, validDate } from './validate.js';
+import { validCoords, validStationId, validDate, validDateRange } from './validate.js';
 
 describe('validCoords', () => {
   it('accepts valid pairs and absence', () => {
@@ -36,5 +36,25 @@ describe('validDate', () => {
     expect(validDate('2026-07-14')).toBe(false);
     expect(validDate('1234567')).toBe(false);
     expect(validDate('abcd1234')).toBe(false);
+  });
+});
+
+describe('validDateRange', () => {
+  it('accepts absence, one day and up to 31 days', () => {
+    expect(validDateRange(undefined, undefined)).toBe(true);
+    expect(validDateRange('20261201', '20261201')).toBe(true);
+    expect(validDateRange('20261201', '20261231')).toBe(true);
+    expect(validDateRange('20251215', '20260114')).toBe(true);
+  });
+  it('rejects longer, reversed or half-given ranges', () => {
+    expect(validDateRange('20261201', '20270101')).toBe(false);
+    expect(validDateRange('20261202', '20261201')).toBe(false);
+    expect(validDateRange('20261201', undefined)).toBe(false);
+    expect(validDateRange(undefined, '20261201')).toBe(false);
+  });
+  it('rejects dates that do not exist, and repeated params', () => {
+    expect(validDateRange('20260230', '20260301')).toBe(false);
+    expect(validDateRange('20261301', '20261302')).toBe(false);
+    expect(validDateRange(['20261201'], '20261202')).toBe(false);
   });
 });

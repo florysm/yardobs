@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import SunCalc from 'suncalc';
 import { apiFetch } from '../utils/apiFetch';
 import { toDateStr, historyCacheUsable } from '../utils/dateUtils';
-import { calcFeelsLike } from '../utils/weatherCalc';
-import { normalizeAlerts } from '../utils/alerts';
+import { loadDailyHistory } from '../utils/historyDays';
+import { calcFeelsLike, hourlyRate } from '../utils/weatherCalc';
+import { normalizeAlerts, alertsAfterError } from '../utils/alerts';
 import { normalizeTwcForecast, normalizeOpenMeteoForecast } from '../utils/forecastNormalize';
 import { wmoToTwc } from '../utils/weatherIcons';
 import { INHG_PER_HPA } from '../utils/units';
@@ -157,9 +158,10 @@ export function useWeather(profile, credentialsVersion) {
         sourceLabel: 'Your Station',
       });
     } catch (err) {
-      if (err.name !== 'AbortError') setError(err.message);
+      if (err.name !== 'AbortError' && !signal?.aborted) setError(err.message);
     } finally {
-      setIsLoading(false);
+      // A cancelled request must not end the loading state of the one after it.
+      if (!signal?.aborted) setIsLoading(false);
     }
   }, [stationId, credentialsVersion]);
 
@@ -197,10 +199,10 @@ export function useWeather(profile, credentialsVersion) {
         // Open-Meteo surface_pressure is hPa; convert to inHg
         pressure:    c.surface_pressure != null ? Math.round(c.surface_pressure * INHG_PER_HPA * 100) / 100 : null,
         dewPoint:    c.dew_point_2m             ?? null,
-        // OM_UNITS sets precipitation_unit=inch, so this is already in/hr and
-        // matches the imperial-internal convention. Without it the activity
-        // scores could never tell that it was raining in preview mode.
-        precipRate:  c.precipitation            ?? null,
+        // Inches (OM_UNITS) over the last `interval` seconds, so scaled to in/hr
+        // like a station's rate. Without it the activity scores could never
+        // tell that it was raining in preview mode.
+        precipRate:  hourlyRate(c.precipitation, c.interval),
         // Open-Meteo's current block has no daily accumulation figure.
         precipTotal: null,
         uv:          c.uv_index                 ?? null,
@@ -218,9 +220,10 @@ export function useWeather(profile, credentialsVersion) {
       });
 
     } catch (err) {
-      if (err.name !== 'AbortError') setError(err.message);
+      if (err.name !== 'AbortError' && !signal?.aborted) setError(err.message);
     } finally {
-      setIsLoading(false);
+      // A cancelled request must not end the loading state of the one after it.
+      if (!signal?.aborted) setIsLoading(false);
     }
   }, [profile]); // profile is the root source for previewLat/previewLon/previewLabel
 
@@ -274,6 +277,36 @@ export function useWeather(profile, credentialsVersion) {
     (dateStr) => fetchHistoryDay('history-daily', historyDailyCacheRef, setHistoryDailyState, dateStr),
     [fetchHistoryDay]
   );
+
+  // Many days at once: whatever isn't cached goes out as one range request.
+  const fetchHistoryDays = useCallback((dayKeys) => {
+    if (isPreviewMode || !stationId) return Promise.resolve([]);
+    const sid = stationId;
+    const signal = abortRef.current?.signal;
+    return loadDailyHistory({
+      stationId: sid,
+      dayKeys,
+      cache: historyDailyCacheRef.current,
+      inFlight: inFlightRef.current,
+      fetchDay: fetchHistoryDaily,
+      fetchRange: async (start, end) => {
+        try {
+          const data = await apiFetch(
+            `/api/weather?type=history-daily&stationId=${encodeURIComponent(sid)}&startDate=${start}&endDate=${end}`,
+            { signal }
+          );
+          return signal?.aborted ? null : data.observations ?? [];
+        } catch (err) {
+          if (err.name !== 'AbortError') setError(err.message);
+          return null;
+        }
+      },
+      onDays: days => setHistoryDailyState(prev => ({
+        owner: sid,
+        byDate: { ...(prev.owner === sid ? prev.byDate : {}), ...days },
+      })),
+    });
+  }, [isPreviewMode, stationId, fetchHistoryDaily]);
 
   const fetchHistoryRecent = useCallback(async () => {
     if (isPreviewMode) return null;
@@ -359,8 +392,8 @@ export function useWeather(profile, credentialsVersion) {
     }
   }, []);
 
-  // ── Severe-weather alerts — via proxy (NWS, US-only). Failures are silent:
-  //    outside NWS coverage the endpoint 4xxs, which simply means "no alerts". ─
+  // ── Severe-weather alerts — via proxy (NWS, US-only). Failures are silent, and
+  //    alerts already showing outlive one (see alertsAfterError in alerts.js). ─
   const fetchAlerts = useCallback(async () => {
     const loc = locationRef.current;
     const signal = abortRef.current?.signal;
@@ -370,20 +403,26 @@ export function useWeather(profile, credentialsVersion) {
       if (signal?.aborted) return;
       setAlerts(normalizeAlerts(raw));
     } catch (err) {
-      if (err.name !== 'AbortError') setAlerts([]);
+      if (err.name === 'AbortError' || signal?.aborted) return;
+      setAlerts(shown => alertsAfterError(shown, err.status));
     }
   }, []);
 
-  // Clear everything derived from the old data source's location. locationRef
-  // matters most: App refetches the (now empty) forecast slots immediately, and
-  // with the old coordinates still here those requests would run under the new,
-  // un-aborted controller and store the old location's data. With it cleared,
-  // they no-op until the new source's first reading sets the new location.
+  // Clear everything from the old data source. Its readings must go too, or
+  // they'd show under the new place's name until (or, if it fails, instead of)
+  // the first reply. locationRef matters most for the rest: App refetches the
+  // (now empty) forecast slots immediately, and with the old coordinates still
+  // here those requests would run under the new, un-aborted controller and
+  // store the old location's data. With it cleared, they no-op until the new
+  // source's first reading sets the new location.
   // Station history needs no reset — it's tagged with its owner (see above).
   const isFirstDataRender = useRef(true);
   useEffect(() => {
     if (isFirstDataRender.current) { isFirstDataRender.current = false; return; }
     locationRef.current = null;
+    setCurrent(null);
+    setLastUpdated(null);
+    setIsLoading(true); // fetchCurrent, in the effect below, ends it
     setForecast(null);
     setHourlyForecast(null);
     setAirQuality(null);
@@ -448,6 +487,6 @@ export function useWeather(profile, credentialsVersion) {
   return {
     current, history, historyRecent, historyDaily, forecast, hourlyForecast, airQuality, alerts,
     isLoading, error, lastUpdated,
-    fetchCurrent, fetchHistory, fetchHistoryRecent, fetchHistoryDaily, fetchForecast, fetchHourlyForecast, fetchAirQuality, fetchAlerts,
+    fetchCurrent, fetchHistory, fetchHistoryRecent, fetchHistoryDaily, fetchHistoryDays, fetchForecast, fetchHourlyForecast, fetchAirQuality, fetchAlerts,
   };
 }

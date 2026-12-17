@@ -32,24 +32,27 @@ function AlertRow({ alert, expanded, onToggle }) {
         onClick={onToggle}
         aria-expanded={expanded}
         style={{
-          display: 'flex', alignItems: 'flex-start', gap: 10, width: '100%',
+          display: 'block', width: '100%',
           background: 'var(--card)', border: 'none', cursor: 'pointer',
           padding: '12px 14px', textAlign: 'left', fontFamily: 'var(--font-body)',
         }}
       >
-        <span aria-hidden="true" style={{ color, fontSize: 15, marginTop: 1, flexShrink: 0 }}>⚠</span>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--tp)' }}>{alert.event}</div>
-          {timing && (
-            <div style={{ fontSize: 11, color: 'var(--ts)', marginTop: 2, fontFamily: 'var(--font-mono)' }}>
-              {timing}
-            </div>
-          )}
-        </div>
-        <span aria-hidden="true" style={{
-          fontSize: 13, color: 'var(--tm)', flexShrink: 0, marginTop: 2,
-          transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s',
-        }}>⌄</span>
+        {/* Inner span and margins for iOS 10, as in AlertBar. */}
+        <span style={{ display: 'flex', alignItems: 'flex-start' }}>
+          <span aria-hidden="true" style={{ color, fontSize: 15, marginTop: 1, marginRight: 10, flexShrink: 0 }}>⚠</span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--tp)' }}>{alert.event}</span>
+            {timing && (
+              <span style={{ display: 'block', fontSize: 11, color: 'var(--ts)', marginTop: 2, fontFamily: 'var(--font-mono)' }}>
+                {timing}
+              </span>
+            )}
+          </span>
+          <span aria-hidden="true" style={{
+            fontSize: 13, color: 'var(--tm)', flexShrink: 0, marginTop: 2, marginLeft: 10,
+            transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s',
+          }}>⌄</span>
+        </span>
       </button>
 
       {expanded && (

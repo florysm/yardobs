@@ -54,6 +54,10 @@ describe('unit detection helpers', () => {
     expect(unitsForTimezone('America/New_York')).toBe(UNITS.IMPERIAL);
     expect(unitsForTimezone('Pacific/Honolulu')).toBe(UNITS.IMPERIAL);
     expect(unitsForTimezone('Asia/Yangon')).toBe(UNITS.IMPERIAL);
+    for (const tz of ['Asia/Rangoon', 'America/Puerto_Rico', 'America/St_Thomas', 'Pacific/Guam', 'Pacific/Pago_Pago',
+      'America/Indiana/Indianapolis', 'America/Indianapolis', 'America/Kentucky/Louisville', 'America/Louisville']) {
+      expect(unitsForTimezone(tz), tz).toBe(UNITS.IMPERIAL);
+    }
   });
   it('metric time zones', () => {
     expect(unitsForTimezone('Europe/Paris')).toBe(UNITS.METRIC);
@@ -66,6 +70,7 @@ describe('unit detection helpers', () => {
   it('region fallback', () => {
     expect(unitsForRegion('US')).toBe(UNITS.IMPERIAL);
     expect(unitsForRegion('LR')).toBe(UNITS.IMPERIAL);
+    expect(unitsForRegion('PR')).toBe(UNITS.IMPERIAL);
     expect(unitsForRegion('GB')).toBe(UNITS.METRIC);
     expect(unitsForRegion('CO')).toBe(UNITS.METRIC);
   });

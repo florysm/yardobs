@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { Analytics } from '@vercel/analytics/react';
 import TopBar from './components/TopBar';
 import HeroCard from './components/HeroCard';
@@ -18,10 +18,11 @@ import { STORAGE_KEYS, readStored, writeStored } from './utils/storageKeys';
 import { PROFILE_MODES, isStationProfile, isPreviewProfile, isExploring } from './utils/profile';
 import { DEFAULT_ACTIVITY_ID } from './utils/activities';
 import { toDateStr } from './utils/dateUtils';
+import { summarize } from './utils/trends';
 import { detectDefaultUnits } from './utils/units';
 import { resolveAutoTheme } from './utils/sky';
 import { useTodayPrecipKind } from './hooks/useTodayPrecipKind';
-import { readDeviceLink, isSetupHash, clearSetupHash, setupFingerprint } from './utils/deviceSetup';
+import { readDeviceLink, setupLinkState, clearSetupHash, setupFingerprint } from './utils/deviceSetup';
 import { normalizeSize } from './utils/dashboardSize';
 
 const TrendsTab = lazy(() => import('./components/TrendsTab'));
@@ -93,12 +94,13 @@ function consumeDeviceLink() {
   if (isInstalledApp()) clearSetupHash();
 }
 
+// The note to show: 'ok', 'damaged' or null (see setupLinkState).
 function setupLinkInAddress() {
-  try { return isSetupHash(window.location.hash) && !isInstalledApp(); } catch { return false; }
+  try { return isInstalledApp() ? null : setupLinkState(window.location.hash); } catch { return null; }
 }
 
 // Shown in a Safari tab while a setup link is still in the address.
-function SetupLinkNote({ onDone }) {
+function SetupLinkNote({ state, onDone }) {
   return (
     <div style={{
       position: 'fixed', top: 12, left: 12, right: 12, maxWidth: 560, margin: '0 auto', zIndex: 310,
@@ -107,7 +109,9 @@ function SetupLinkNote({ onDone }) {
       display: 'flex', alignItems: 'center', fontSize: 13, color: 'var(--tp)', lineHeight: 1.45,
     }}>
       <div style={{ flex: 1, minWidth: 0, marginRight: 12 }}>
-        <b>This device is set up.</b> To use YardObs from your Home Screen, tap Share → Add to Home Screen now, from this page.
+        {state === 'damaged'
+          ? <><b>This setup link couldn't be read.</b> Part of it may be missing. Make a new one in Settings on your other device and open it here.</>
+          : <><b>This device is set up.</b> To use YardObs from your Home Screen, tap Share → Add to Home Screen now, from this page.</>}
       </div>
       <button type="button" onClick={onDone} style={{
         padding: '8px 14px', borderRadius: 10, border: 'none', background: 'var(--accent)', color: '#fff',
@@ -169,24 +173,30 @@ export default function App() {
   // Alias for components that still reference stationId directly
   const stationId = profile?.stationId ?? null;
   const exploring = isExploring(profile);
+  // No station behind what's shown: Preview, or exploring another place.
+  const forecastOnly = isPreviewProfile(profile) || exploring;
 
   // Re-read after each credential save (StationForm writes it alongside the key).
   const keyExpires = useMemo(() => readStored(STORAGE_KEYS.TWC_KEY_EXPIRES), [credentialsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { current, history, historyRecent, historyDaily, forecast, hourlyForecast, airQuality, alerts, isLoading, error, lastUpdated, fetchHistory, fetchHistoryRecent, fetchHistoryDaily, fetchForecast, fetchHourlyForecast, fetchAirQuality, fetchAlerts } = useWeather(profile, credentialsVersion);
+  const { current, history, historyRecent, historyDaily, forecast, hourlyForecast, airQuality, alerts, isLoading, error, lastUpdated, fetchHistory, fetchHistoryRecent, fetchHistoryDaily, fetchHistoryDays, fetchForecast, fetchHourlyForecast, fetchAirQuality, fetchAlerts } = useWeather(profile, credentialsVersion);
 
   // Today's gauge total labelled rain / snow / snowmelt, carried on `current`
   // as precipKind (and the model's snowfall so far as snowCm) so every card
   // and AI prompt words it the same way.
-  const { kind: todayPrecipKind, snowCm: todaySnowCm } = useTodayPrecipKind({ current, stationId, history, fetchHistory });
+  const { kind: todayPrecipKind, snowCm: todaySnowCm, pending: precipPending } = useTodayPrecipKind({ current, stationId, history, fetchHistory });
   const currentLabelled = useMemo(() =>
-    current ? { ...current, precipKind: todayPrecipKind, snowCm: todaySnowCm } : null,
-  [current, todayPrecipKind, todaySnowCm]);
+    current ? { ...current, precipKind: todayPrecipKind, snowCm: todaySnowCm, precipPending } : null,
+  [current, todayPrecipKind, todaySnowCm, precipPending]);
   const currentWithAQI = useMemo(() =>
     currentLabelled ? { ...currentLabelled, aqi: airQuality?.current?.us_aqi ?? null } : null,
   [currentLabelled, airQuality]);
 
-  const autoTheme  = resolveAutoTheme(currentLabelled);
+  // Switching places clears the readings until the new ones arrive; keep the
+  // last theme meanwhile instead of flashing to the no-data one.
+  const autoThemeRef = useRef(null);
+  if (currentLabelled || !autoThemeRef.current) autoThemeRef.current = resolveAutoTheme(currentLabelled);
+  const autoTheme = autoThemeRef.current;
   const activeTheme =
     mode === DISPLAY_MODES.LIGHT ? DISPLAY_MODES.LIGHT :
     mode === DISPLAY_MODES.DARK  ? DISPLAY_MODES.DARK  :
@@ -218,8 +228,21 @@ export default function App() {
 
   const dismissSetupNote = () => {
     clearSetupHash();
-    setSetupNote(false);
+    setSetupNote(null);
   };
+
+  // A setup link opened while the app is already running changes only the part
+  // after '#', which doesn't reload the page (the TV app and a link pasted into
+  // an open tab both do this). Links are applied on load, so reload.
+  useEffect(() => {
+    const onHash = () => {
+      const state = setupLinkState(window.location.hash);
+      if (state === 'ok') window.location.reload();
+      else setSetupNote(setupLinkInAddress());
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   // A setup link pasted on the first-run screen.
   const handleSetupLink = (link) => {
@@ -270,16 +293,17 @@ export default function App() {
     if (stationId) fetchHistoryDaily(toDateStr(new Date()));
   }, [stationId, fetchHistoryDaily, currentObsTime]);
 
-  const todayObservedHigh = useMemo(() => {
-    const obs = historyDaily[toDateStr(new Date())] ?? [];
-    const highs = obs.map(o => o.imperial?.tempHigh).filter(v => v != null);
-    return highs.length ? Math.max(...highs) : null;
-  }, [historyDaily]);
-  const todayObservedLow = useMemo(() => {
-    const obs = historyDaily[toDateStr(new Date())] ?? [];
-    const lows = obs.map(o => o.imperial?.tempLow).filter(v => v != null);
-    return lows.length ? Math.min(...lows) : null;
-  }, [historyDaily]);
+  // Alerts that clear close the sheet, so the next one waits for a tap.
+  const hasAlerts = !!alerts?.length;
+  useEffect(() => { if (!hasAlerts) setAlertsOpen(false); }, [hasAlerts]);
+
+  // Null while exploring: the history is still the home station's.
+  const todayObserved = useMemo(
+    () => (exploring ? null : summarize(historyDaily[toDateStr(new Date())])),
+    [historyDaily, exploring]
+  );
+  const todayObservedHigh = todayObserved?.tempHigh ?? null;
+  const todayObservedLow  = todayObserved?.tempLow ?? null;
 
   // First-run: no profile yet — show location setup
   if (!profile) {
@@ -319,7 +343,7 @@ export default function App() {
         />
       )}
 
-      {setupNote && <SetupLinkNote onDone={dismissSetupNote} />}
+      {setupNote && <SetupLinkNote state={setupNote} onDone={dismissSetupNote} />}
 
       {alertsOpen && alerts?.length > 0 && (
         <AlertsSheet alerts={alerts} onClose={() => setAlertsOpen(false)} />
@@ -405,6 +429,7 @@ export default function App() {
         fetchHistoryDaily={fetchHistoryDaily}
         hourlyForecast={hourlyForecast}
         units={units}
+        forecastOnly={forecastOnly}
       />
       <NavTabs active={activeTab} onChange={setActiveTab} />
 
@@ -436,7 +461,7 @@ export default function App() {
                   history={history}
                   fetchHistoryRecent={fetchHistoryRecent}
                   historyRecent={historyRecent}
-                  fetchHistoryDaily={fetchHistoryDaily}
+                  fetchHistoryDays={fetchHistoryDays}
                   historyDaily={historyDaily}
                   chartColors={chartColors}
                   units={units}
@@ -447,7 +472,7 @@ export default function App() {
         )}
         {activeTab === 'forecast' && (
           <ErrorBoundary>
-            <ForecastTab forecast={forecast} isLoading={isLoading} hourlyForecast={hourlyForecast} airQuality={airQuality} lat={current?.lat} lon={current?.lon} todayObservedHigh={todayObservedHigh} stationId={stationId} sourceType={current?.sourceType ?? null} currentTemp={current?.temp ?? null} units={units} />
+            <ForecastTab forecast={forecast} isLoading={isLoading} hourlyForecast={hourlyForecast} airQuality={airQuality} lat={current?.lat} lon={current?.lon} todayObservedHigh={todayObservedHigh} todayObservedLow={todayObservedLow} stationId={stationId} sourceType={current?.sourceType ?? null} currentTemp={current?.temp ?? null} units={units} />
           </ErrorBoundary>
         )}
         {activeTab === 'radar' && (
@@ -457,6 +482,7 @@ export default function App() {
                 lat={current?.lat ?? null}
                 lon={current?.lon ?? null}
                 isLoading={isLoading}
+                forecastOnly={forecastOnly}
               />
             </Suspense>
           </ErrorBoundary>

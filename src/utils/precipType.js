@@ -9,8 +9,13 @@
 //   3. the day's low, as a last resort: a cold day's total is "precipitation".
 // One function, used by the AI briefing (server), the year-over-year line and
 // the Trends cards, so every place in the app labels a day the same way. Pure.
+// The words for each kind are in precipWords.js.
+
+import { SOURCE_TYPES } from './sourceTypes.js';
 
 export const PRECIP_KINDS = ['none', 'rain', 'frozen', 'mixed', 'melt', 'unknown'];
+
+export const isSnowKind = kind => kind === 'frozen' || kind === 'mixed';
 
 // Gauge totals are raw inches. Model values are Open-Meteo's metric units:
 // rain and precipitation in mm, snowfall in cm, snow depth in m.
@@ -21,6 +26,11 @@ const SNOW_ON_GROUND = 0.005; // m of snow depth that counts as snow on the grou
 const RAIN_WETBULB_F = 35;    // wet-bulb at or above → rain
 const SNOW_WETBULB_F = 33;    // wet-bulb at or below (or air ≤ 32°F) → snow / ice
 const MELT_DRY_AIR_F = 5;     // temp − dewpoint at or above → air too dry to be raining
+// Rain on existing snow (rainedOnSnow): nearly saturated air, and a faster fill
+// than meltwater drips. The rate is an estimate, not a measured cutoff.
+const SATURATED_F    = 3;     // temp − dewpoint at or below → nearly saturated
+const RAIN_FILL_IN   = 0.05;  // inches gained in an hour
+const MELT_MAX_F     = 55;    // air at or above → too warm for snowmelt
 
 // Wet-bulb °F from temperature and dewpoint (°F): the one-third rule, close
 // enough near freezing, where it matters.
@@ -65,6 +75,36 @@ export function stationVerdict(hourly, dayLow = null) {
   return edge ? 'unknown' : null;
 }
 
+// Hours into the day from "YYYY-MM-DD HH:MM:SS" (or the ISO form), or null.
+function clockHours(o) {
+  const m = /[T ](\d{2}):(\d{2})/.exec(obsTime(o));
+  return m ? +m[1] + +m[2] / 60 : null;
+}
+
+// Did the gauge fill the way rain fills it: at least RAIN_FILL_IN in an hour, in
+// clearly above-freezing, nearly saturated air? A gain across a gap in the
+// history is spread over the gap. Fog over melting snow is as damp, so the rate
+// is what tells the two apart: slow drizzle on snow still reads as melt.
+export function rainedOnSnow(hourly) {
+  if (!Array.isArray(hourly)) return false;
+  const obs = [...hourly].sort((a, b) => obsTime(a).localeCompare(obsTime(b)));
+  let prev = 0, prevAt = 0;
+  for (const o of obs) {
+    const total = o?.imperial?.precipTotal;
+    if (!Number.isFinite(total)) continue;
+    const at = clockHours(o) ?? prevAt + 1;
+    const perHour = (total - prev) / Math.max(1, at - prevAt);
+    prev = Math.max(prev, total);
+    prevAt = at;
+    const t  = o.imperial.tempAvg ?? o.imperial.tempHigh;
+    const td = o.imperial.dewptAvg ?? o.imperial.dewptHigh;
+    if (!Number.isFinite(t) || !Number.isFinite(td)) continue;
+    // The tiny allowance is for float subtraction (0.30 − 0.25 < 0.05).
+    if (perHour >= RAIN_FILL_IN - 1e-6 && wetBulbF(t, td) >= RAIN_WETBULB_F && t - td <= SATURATED_F) return true;
+  }
+  return false;
+}
+
 /**
  * Classify one day's gauge total.
  *   gauge   the day's total, raw inches
@@ -80,7 +120,9 @@ export function classifyPrecip({ gauge, low = null, hourly = null, model = null 
   if (model) {
     if ((model.snowCm ?? 0) >= MODEL_SNOW_CM) return (model.rainMm ?? 0) >= MODEL_WET_MM ? 'mixed' : 'frozen';
     const onGround = Math.max(model.depthM ?? 0, model.prevDepthM ?? 0) >= SNOW_ON_GROUND;
-    if (!modelWet && onGround) return 'melt';
+    // Today (soFar) the model can lag real rain by an hour or more, so the
+    // station may overrule it. A finished day's model numbers stand.
+    if (!modelWet && onGround && !(model.soFar && rainedOnSnow(hourly))) return 'melt';
   }
 
   const station = stationVerdict(hourly, low);
@@ -105,54 +147,83 @@ export function modelDay(byDate, key) {
   return { ...d, prevDepthM: byDate[dayBefore(key)]?.depthM ?? null };
 }
 
-// Words for an amount of each kind, for running text: `${amount} of rain`.
-const AMOUNT_WORDS = {
-  rain:    'of rain',
-  frozen:  'of melted snow or ice',
-  mixed:   'of rain and snow',
-  melt:    'of likely snowmelt',
-  unknown: 'of precipitation',
-  none:    'of rain',
-};
-export function precipAmountWords(kind) {
-  return AMOUNT_WORDS[kind] ?? AMOUNT_WORDS.unknown;
+const maxOf = (...vals) => { const v = vals.filter(Number.isFinite); return v.length ? Math.max(...v) : null; };
+const minOf = (...vals) => { const v = vals.filter(Number.isFinite); return v.length ? Math.min(...v) : null; };
+
+/**
+ * One day's label from whatever has been fetched for it, the one way every card
+ * works it out, so two of them can't disagree about the same day.
+ *   daily       its daily summary's `imperial` block, if fetched
+ *   hourly      its hourly observations, if fetched (preferred for the low)
+ *   modelDays   precipModel.js's map
+ *   gauge       a fresher total than either, for today
+ * Returns { kind, snowCm }; kind is null with no gauge total at all.
+ */
+export function labelDay({ key, daily = null, hourly = null, modelDays = null, gauge = null }) {
+  const model = modelDay(modelDays, key);
+  const fromHourly = field => (hourly ?? []).map(o => o?.imperial?.[field]);
+  const total = gauge ?? maxOf(daily?.precipTotal, ...fromHourly('precipTotal'));
+  const low = minOf(...fromHourly('tempLow')) ?? daily?.tempLow ?? null;
+  return {
+    kind: total == null ? null : classifyPrecip({ gauge: total, low, hourly, model }),
+    snowCm: model?.snowCm ?? null,
+  };
 }
 
-// Short tag for a card or chart: null for plain rain and dry days.
-const TAGS = { frozen: 'snow/ice', mixed: 'rain & snow', melt: 'likely snowmelt', unknown: null };
-export function precipTag(kind) {
-  return TAGS[kind] ?? null;
+// TWC iconCodes (weatherIcons.js) by what falls. Freezing rain and drizzle
+// fall as rain.
+const CODE_KINDS = [
+  ['mixed',  [5, 6, 7]],
+  ['frozen', [13, 14, 15, 16, 18, 41, 42, 43, 46]],
+  ['rain',   [1, 2, 3, 4, 8, 9, 10, 11, 12, 17, 35, 37, 38, 39, 40, 45, 47]],
+];
+/** 'rain', 'frozen' or 'mixed' for a wet iconCode; null for a dry or missing one. */
+export function precipKindOfCode(twcCode) {
+  return CODE_KINDS.find(([, codes]) => codes.includes(twcCode))?.[0] ?? null;
 }
 
-// The weather model's snowfall (cm) as a rough display estimate: "≈3.1"" or
-// "≈8 cm". Model amounts can be off by half, so it's always marked "≈" and
-// "est." where shown. Null for a trace.
-export const MIN_SNOW_CM = 0.25;
-export function formatSnowEstimate(cm, units) {
-  if (!(cm >= MIN_SNOW_CM)) return null;
-  const v = units === 'metric' ? cm : cm / 2.54;
-  const shown = v < 10 ? v.toFixed(1) : String(Math.round(v));
-  return units === 'metric' ? `≈${shown} cm` : `≈${shown}"`;
+/**
+ * What is falling right now: 'rain', 'frozen', 'mixed', 'unknown', or 'melt'
+ * when the gauge is only collecting snowmelt. Null when the gauge isn't filling.
+ *
+ * Today's label (current.precipKind) covers the whole day, and a snowy morning
+ * can turn to rain, so this goes by the air now, with the label to settle what
+ * the air can't. Forecast-model places have no gauge or label; their sky code
+ * says what it is.
+ */
+export function fallingNow(current) {
+  if (!((current?.precipRate ?? 0) > 0)) return null;
+  const kind = current.precipKind ?? null;
+  if (kind === 'melt') return 'melt';
+  if (current.sourceType === SOURCE_TYPES.FORECAST_MODEL) {
+    const byCode = precipKindOfCode(current.iconCode);
+    if (byCode) return byCode;
+  }
+  const { temp, dewPoint } = current;
+  const tw = wetBulbF(temp, dewPoint);
+  if (tw == null) return isSnowKind(kind) || kind === 'unknown' ? kind : 'rain';
+  if (tw >= RAIN_WETBULB_F) {
+    // After snow, a gauge filling in dry, mild air is draining that snow.
+    const dry = Number.isFinite(dewPoint) && temp - dewPoint >= MELT_DRY_AIR_F;
+    return kind === 'frozen' && dry ? 'melt' : 'rain';
+  }
+  // Rain so far and cold now: freezing rain, or a change to snow.
+  if (tw <= SNOW_WETBULB_F) return kind === 'rain' ? 'unknown' : 'frozen';
+  return kind === 'rain' || isSnowKind(kind) ? kind : 'unknown';
 }
 
-// The short note under a gauge total: the snowfall estimate on a snow day
-// ("≈3.1" snow (est.)", "so far" for today mid-storm), else precipTag().
-export function precipNote(kind, snowCm, units, { soFar = false } = {}) {
-  const snow = kind === 'frozen' || kind === 'mixed' ? formatSnowEstimate(snowCm, units) : null;
-  if (snow) return `${kind === 'mixed' ? 'rain & ' : ''}${snow} snow${soFar ? ' so far' : ''} (est.)`;
-  return precipTag(kind);
+// Near or below freezing a gauge can sit at zero while snow or ice piles up in
+// it, so a dry reading proves nothing. False without a temperature.
+export function gaugeMayFreeze(current) {
+  const tw = wetBulbF(current?.temp, current?.dewPoint);
+  return tw != null && tw < RAIN_WETBULB_F;
 }
 
-// A one-character marker for a chart bar.
-export function precipMarker(kind) {
-  if (kind === 'frozen' || kind === 'mixed') return '❄';
-  if (kind === 'melt') return '≈';
-  return null;
-}
-
-// The rain falling now, for the theme and activity scores: a gauge filling on
-// a snowmelt day is meltwater dripping in, not rain, so it counts as none.
-// `current.precipKind` is today's label (useTodayPrecipKind).
+// The precipitation falling now, for the theme and activity scores: a gauge
+// filling with snowmelt counts as none. Until today's label is in
+// (current.precipPending), a filling gauge counts only in air too warm for melt.
 export function rainRateOf(current) {
-  return current?.precipKind === 'melt' ? 0 : current?.precipRate;
+  if (current?.precipRate == null) return current?.precipRate;
+  if (current.precipPending && !(current.temp >= MELT_MAX_F)) return 0;
+  return fallingNow(current) === 'melt' ? 0 : current.precipRate;
 }

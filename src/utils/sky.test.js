@@ -58,6 +58,12 @@ describe('resolveAutoTheme', () => {
 });
 
 describe('deriveFromSensors', () => {
+  it('calls falling snow snow', () => {
+    expect(deriveFromSensors(day({ precipRate: 0.2, temp: 28, dewPoint: 26, precipKind: 'frozen' })).label).toBe('Snow');
+    expect(deriveFromSensors(day({ precipRate: 0.05, temp: 34, dewPoint: 34, precipKind: 'mixed' })).label).toBe('Wintry Mix');
+    expect(deriveFromSensors(day({ precipRate: 0.05, temp: 45, dewPoint: 44, precipKind: 'mixed' })).label).toBe('Light Rain');
+  });
+
   it('reads rain, night and solar', () => {
     expect(deriveFromSensors(day({ precipRate: 0.2 })).label).toBe('Heavy Rain');
     expect(deriveFromSensors(day({ precipRate: 0.02 })).label).toBe('Light Rain');
@@ -81,6 +87,38 @@ describe('heroCondition', () => {
     expect(heroCondition({ isDay: 0, iconCode: 39 }).icon).toBe('🌧️');
     expect(heroCondition({ isDay: 0, precipRate: 0.02 }).icon).toBe('🌧️');
     expect(heroCondition({ isDay: 0, iconCode: 31 }).icon).toBe('🌙');
+  });
+  it('a dry gauge overrules a rain code, as the theme does', () => {
+    const dry = o => day({ precipRate: 0, temp: 55, dewPoint: 45, iconCode: 12, ...o });
+    expect(heroCondition(dry()).label).toBe('Cloudy');
+    expect(resolveAutoTheme(dry())).toBe(THEME_IDS.cloudy);
+    expect(heroCondition(dry({ solar: 600 })).label).toBe('Sunny');
+    expect(resolveAutoTheme(dry({ solar: 600 }))).toBe(THEME_IDS.sunny);
+    expect(heroCondition(dry({ isDay: 0 })).label).toBe('Cloudy');
+    expect(heroCondition(dry({ iconCode: 4 })).label).toBe('Cloudy');
+  });
+  it("near freezing a dry gauge proves nothing", () => {
+    expect(heroCondition(day({ precipRate: 0, temp: 30, dewPoint: 29, iconCode: 10 })).label).toBe('Freezing Rain');
+    expect(heroCondition(day({ precipRate: 0, temp: 28, dewPoint: 26, iconCode: 16 })).label).toBe('Snow');
+  });
+  it('a filling gauge overrules a dry code', () => {
+    const wet = o => day({ precipRate: 0.05, temp: 55, dewPoint: 53, iconCode: 32, ...o });
+    expect(heroCondition(wet()).label).toBe('Light Rain');
+    expect(heroCondition(wet({ precipRate: 0.2 })).label).toBe('Heavy Rain');
+    expect(heroCondition(wet({ temp: 28, dewPoint: 26, precipKind: 'frozen' })).label).toBe('Snow');
+    expect(heroCondition(wet({ precipKind: 'melt' })).label).toBe('Sunny');
+  });
+  it("keeps the code's wording when both are wet, unless one says rain and the other snow", () => {
+    const wet = o => day({ precipRate: 0.05, temp: 55, dewPoint: 53, ...o });
+    expect(heroCondition(wet({ iconCode: 9 })).label).toBe('Drizzle');
+    expect(heroCondition(wet({ iconCode: 4 })).label).toBe('Thunderstorms');
+    expect(heroCondition(wet({ iconCode: 16 })).label).toBe('Light Rain');
+    expect(heroCondition(wet({ temp: 28, dewPoint: 26, precipKind: 'frozen', iconCode: 12 })).label).toBe('Snow');
+    expect(heroCondition(wet({ temp: 28, dewPoint: 26, precipKind: 'none', iconCode: 10 })).label).toBe('Freezing Rain');
+  });
+  it("keeps the code without a gauge, or before today's label is in", () => {
+    expect(heroCondition(day({ iconCode: 12 })).label).toBe('Rain');
+    expect(heroCondition(day({ iconCode: 12, precipRate: 0.05, temp: 45, precipPending: true })).label).toBe('Rain');
   });
   it('falls back to the sensors without an iconCode, and null without data', () => {
     expect(heroCondition(day({ precipRate: 0.2 })).label).toBe('Heavy Rain');

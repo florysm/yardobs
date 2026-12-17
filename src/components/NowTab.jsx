@@ -3,6 +3,7 @@ import MetricCard from './MetricCard';
 import { fmt, aqiCategory } from '../utils/format';
 import { beaufort } from '../utils/weatherCalc';
 import { formatTempParts, formatWindParts, formatPrecipRateParts } from '../utils/units';
+import { fallingNow } from '../utils/precipType';
 import { SOURCE_TYPES } from '../utils/sourceTypes';
 
 
@@ -49,7 +50,7 @@ export default function NowTab({ current, isLoading, error, stationId, hourlyFor
           value={isPreview ? '—' : rainRate.value}
           unit={isPreview ? '' : rainRate.unit}
           trend={isPreview ? 'Not available'
-            : current?.precipKind === 'melt' && (current?.precipRate ?? 0) > 0 ? 'Likely snowmelt'
+            : fallingNow(current) === 'melt' ? 'Likely snowmelt'
             : undefined}
         />
       </div>

@@ -56,6 +56,25 @@ export function moonPhaseName(phase) {
   return 'Waning Crescent';
 }
 
+/**
+ * SVG path of the moon's lit part, on a disc of radius `r` at (cx, cy).
+ *
+ * Its outer edge is half the disc's rim: the right half while waxing, the left
+ * while waning. Its inner edge is the terminator, half an ellipse that bulges
+ * toward the lit side for a crescent and away from it for a gibbous moon.
+ * South of the equator the moon is seen the other way up, so it's mirrored.
+ */
+export function moonLitPath(phase, cx, cy, r, southern = false) {
+  const n = v => +v.toFixed(3);
+  const cos = Math.cos(phase * 2 * Math.PI);   // 1 new → 0 quarter → -1 full
+  const litRight = (phase < 0.5) !== southern;
+  const rim = litRight ? 1 : 0;                // sweep 1 = clockwise: top → right → bottom
+  const back = cos > 0 ? 1 - rim : rim;        // crescent returns on the lit side
+  const top = `${n(cx)} ${n(cy - r)}`;
+  const bottom = `${n(cx)} ${n(cy + r)}`;
+  return `M ${top} A ${n(r)} ${n(r)} 0 0 ${rim} ${bottom} A ${n(Math.abs(cos) * r)} ${n(r)} 0 0 ${back} ${top} Z`;
+}
+
 // Fraction of the way from `startMs` to `endMs` at `nowMs`, clamped to [0, 1)
 // so the arc dot never sits exactly on the far horizon. Null without both ends.
 export function arcProgress(startMs, endMs, nowMs) {

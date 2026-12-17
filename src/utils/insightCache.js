@@ -6,7 +6,8 @@ import { SOURCE_TYPES } from './sourceTypes';
 // v2 (2026-11-17): only real results are written; earlier builds could store a
 // blank or "API is busy" insight.
 // v3 (2026-11-18): Backyard prompt no longer invents a rain contrast on dry days.
-const CACHE_VERSION = 3;
+// v4 (2026-12-16): falling and forecast snow is called snow, not rain.
+const CACHE_VERSION = 4;
 
 // The saved insight for `key`, or null when there is none, it is from an older
 // build, it has expired, or it is from the "future" (the clock moved backward).

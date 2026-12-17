@@ -30,8 +30,16 @@ export function dayPrecip(historyDaily, key) {
   return (historyDaily[key] ?? [])[0]?.imperial?.precipTotal ?? null;
 }
 
-// Total rain (raw inches) over `keys`; days with no data count as 0.
+// Whether every day in `keys` has been answered. A day the station has no data
+// for is answered ([]); one that failed or is still loading is undefined.
+export function daysLoaded(historyDaily, keys) {
+  return keys.every(k => historyDaily[k] !== undefined);
+}
+
+// Total rain (raw inches) over `keys`; days with no data count as 0. Null until
+// every day is loaded, so a partial sum never passes for the total.
 export function sumPrecip(historyDaily, keys) {
+  if (!daysLoaded(historyDaily, keys)) return null;
   return keys.reduce((sum, k) => sum + (dayPrecip(historyDaily, k) ?? 0), 0);
 }
 
@@ -82,16 +90,21 @@ export function mergeDay(o, units) {
   };
 }
 
-// The station's running rain total resets at midnight; carry the pre-reset
-// total forward so a rolling 24h line doesn't drop to zero mid-chart.
-export function fixMidnightReset(arr) {
-  for (let i = 1; i < arr.length; i++) {
-    if (arr[i].precip != null && arr[i - 1].precip != null && arr[i].precip < arr[i - 1].precip) {
-      const offset = arr[i - 1].precip;
+// A station's running rain total resets at midnight; carry the pre-reset total
+// forward so a rolling 24h line doesn't drop to zero mid-chart. `field` is the
+// total to carry: this year's or last year's. Hours with no reading stay empty.
+export function fixMidnightReset(arr, field = 'precip') {
+  let last = null;
+  for (let i = 0; i < arr.length; i++) {
+    const v = arr[i][field];
+    if (v == null) continue;
+    if (last != null && v < last) {
+      const offset = last;
       return arr.map((row, j) =>
-        j >= i ? { ...row, precip: row.precip != null ? row.precip + offset : null } : row
+        j >= i && row[field] != null ? { ...row, [field]: row[field] + offset } : row
       );
     }
+    last = v;
   }
   return arr;
 }
@@ -135,10 +148,12 @@ export function buildHourlyRows({ historyRecent, history, metric, units, today =
     [toISODate(today)]:              byHour(history[ly.today]),
     [toISODate(addDays(today, -1))]: byHour(history[ly.yesterday]),
   };
-  return rows.map(row => ({
+  const paired = rows.map(row => ({
     ...row,
     [`ly_${metric}`]: lyByDate[row.date]?.[row.hour]?.[metric] ?? null,
   }));
+  // Last year's hours come from two days, each counting up from zero.
+  return metric === 'precip' ? fixMidnightReset(paired, 'ly_precip') : paired;
 }
 
 // 7- and 30-day rows from daily summaries. Days with no summary are dropped;

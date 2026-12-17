@@ -100,8 +100,9 @@ const CONDITIONS = {
 };
 const UNKNOWN_CONDITION = { label: 'Cloudy', symbol: 'cloud.fill', sky: 'cloudy' };
 
+// No code (the forecast call failed) is unknown, not code 0 (Sunny).
 function condition(code, isDay) {
-  const c = CONDITIONS[code ?? 0] ?? UNKNOWN_CONDITION;
+  const c = CONDITIONS[code] ?? UNKNOWN_CONDITION;
   const pick = v => (Array.isArray(v) ? v[isDay ? 0 : 1] : v);
   return { label: pick(c.label), symbol: pick(c.symbol), sky: c.sky };
 }

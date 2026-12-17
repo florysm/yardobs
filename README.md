@@ -148,6 +148,7 @@ yardobs/
 │   │   ├── forecastView.js         # Forecast tab hourly strip + daily cards (on the place's clock)
 │   │   ├── format.js               # Display formatting helpers
 │   │   ├── geocode.js              # Location search via Open-Meteo Geocoding API
+│   │   ├── historyDays.js          # Loads many days of daily history as one range request
 │   │   ├── keyExpiry.js            # TWC key expiration date helpers
 │   │   ├── moon.js                 # Moon phase and rise/set pass selection
 │   │   ├── insightVocab.js         # Shared score/AQI/time-of-day wording for prompts and UI
@@ -156,7 +157,8 @@ yardobs/
 │   │   ├── profile.js              # Profile modes (station/preview) + isExploring
 │   │   ├── placeTime.js            # The shown place's clock (Explore across time zones)
 │   │   ├── precipModel.js          # Open-Meteo daily rain, snowfall and snow depth (forecast past days + archive)
-│   │   ├── precipType.js           # Labels a gauge total rain / snow / mixed / snowmelt; snowfall estimate wording
+│   │   ├── precipType.js           # Labels a gauge total rain / snow / mixed / snowmelt, and what is falling now
+│   │   ├── precipWords.js          # Words for each kind of precipitation, on screen and in the AI prompts
 │   │   ├── radarFrames.js          # Radar frame URLs and times (observed + HRRR forecast), US coverage check, clutter filter
 │   │   ├── reportError.js          # Sends uncaught and boundary-caught errors to /api/client-error (5 per page load at most)
 │   │   ├── scoring.js              # Activity scoring engine (unit-testable)
@@ -166,6 +168,7 @@ yardobs/
 │   │   ├── sky.js                  # Theme + hero condition rules (code groups, sensor thresholds)
 │   │   ├── sourceTypes.js          # Station vs. forecast-model source type constants
 │   │   ├── storageKeys.js          # localStorage key constants + readStored/writeStored
+│   │   ├── tint.js                 # Hex color → translucent rgba (iOS 10 has no color-mix)
 │   │   ├── trends.js               # Trends chart rows, date keys, rain totals
 │   │   ├── units.js                # Imperial/metric conversion + locale detection
 │   │   ├── weatherCalc.js          # Feels-like, dew point, and related calculations
@@ -255,7 +258,7 @@ Proxies weather data requests. TWC routes require the caller's own key via the `
 | `current` | `stationId` | TWC | ✅ | Live PWS observation |
 | `history` | `stationId`, `date` (YYYYMMDD) | TWC | ✅ | Hourly observations for a specific date |
 | `history-recent` | `stationId` | TWC | ✅ | Rolling 7-day hourly data |
-| `history-daily` | `stationId`, `date` (YYYYMMDD) | TWC | ✅ | Daily summary (high/low/precip) |
+| `history-daily` | `stationId`, and `date` or `startDate` + `endDate` (YYYYMMDD, up to 31 days) | TWC | ✅ | Daily summaries (high/low/precip), one per day |
 | `forecast` | `lat`, `lon` | TWC | ✅ | 5-day daily forecast. Station owners only — Preview Mode reads its daily forecast from the `daily` block of `hourly-forecast` instead. |
 | `hourly-forecast` | `lat`, `lon` | Open-Meteo | — | Global hourly forecast (5 days) **plus** a `daily` block (max/min, weather code, precip probability). Works for any location worldwide. |
 | `alerts` | `lat`, `lon` | NWS | — | Active severe-weather alerts (US only; returns empty array outside NWS coverage) |

@@ -1,6 +1,6 @@
 # Tech Debt
 
-Last updated: 2026-11-17
+Last updated: 2026-12-16
 
 <!-- Run /codecleaner to populate this file. Run /debtpayer to address one item. -->
 <!-- Item numbers are stable: resolved items are removed, not renumbered. -->
@@ -13,14 +13,48 @@ _None open. Items 1–3 (insight flow, insight handlers, error banner) were fixe
 
 **8. Rain-threshold and score-band vocabulary defined in more than one place**
 
-`insightVocab.js` `DAY_PARTS` is the day-part vocabulary (TrendsTab's separate `dayPhase` was folded into it 2026-11-17 — `yoyInsight.js` maps day parts onto its modes). The time windows are done (2026-11-17): the AQI window is `AQI_DAY_START/END` + `AQI_WINDOW_LABEL` in `insightVocab.js`, used by `aqiForDay` and the Forecast prompt, and the activity arc's hours are `ARC_START_HOUR/END_HOUR` in `scoring.js`. Still open: rain-probability thresholds live in 4 places (`insightVocab.js` `RAIN_TERMS`, `scoring.js` `precipProbToRate`, `scoring.js:69`, and the hourly strip's `HOURLY_MIN_POP_WET/STORM` in `weatherIcons.js`), and `scoreColor` hard-codes the 65/50 bands instead of calling `scoreBand`.
+`insightVocab.js` `DAY_PARTS` is the day-part vocabulary (TrendsTab's separate `dayPhase` was folded into it 2026-11-17 — `yoyInsight.js` maps day parts onto its modes). The time windows are done (2026-11-17): the AQI window is `AQI_DAY_START/END` + `AQI_WINDOW_LABEL` in `insightVocab.js`, used by `aqiForDay` and the Forecast prompt, and the activity arc's hours are `ARC_START_HOUR/END_HOUR` in `scoring.js`. Still open: rain-probability thresholds live in 4 places (`insightVocab.js` `RAIN_TERMS`, `scoring.js` `precipProbToRate`, the `>= 20` "% fcst" check at `scoring.js:72`, and the hourly strip's `HOURLY_MIN_POP_WET/STORM` in `weatherIcons.js`), and `scoreColor` hard-codes the 65/50 bands instead of calling `scoreBand`.
+
+**21. The dashboard and phone layouts repeat each other**
+
+Air Quality / Dew Point / Wind Gust cards (`DashboardView.jsx:410`, `NowTab.jsx:44`), the "Unable to load weather data" card (`DashboardView.jsx:381`, `NowTab.jsx:23`), `GearIcon` (`DashboardView.jsx:93`, `TopBar.jsx:13`), "N min ago" (`DashboardView.jsx:47`, `TopBar.jsx:5`), and the wordmark ×3 (`DashboardView.jsx:350`, `TopBar.jsx:108`, `LocationSetup.jsx:75`).
+
+**22. Expired AI insights are never removed from localStorage**
+
+Insight keys include the date and expire after an hour, but `readInsightCache` only ignores old entries and nothing deletes them. They build up daily; if storage ever fills, `writeStored` fails silently for settings and the key too. Sweep expired entries on startup.
 
 ## Lower Priority
 
 **10. Repeated inline style objects instead of `.y-*` classes**
 
-Beyond the existing `.y-*` set: the mono value style (`fontSize: 14, fontWeight: 500, color: 'var(--tp)', fontFamily: 'var(--font-mono)'`) ×4 (`ForecastTab.jsx` DailyCard, `TrendsTab.jsx` stats row, `ActivityScoreCard.jsx:35`, and the `VALUE_STYLE` constant in `SunMoonCard.jsx`); tiny uppercase labels ×9 with 4 different letter-spacings; tab section headers ×3 (two in `ForecastTab.jsx`, `TrendsTab.jsx:604`); the "API source" footer ×3 (`NowTab.jsx:68`, end of `ForecastTab.jsx`, `TrendsTab.jsx:783` — ForecastTab's also always says "TWC" even in preview, where the forecast comes from Open-Meteo); pulse skeleton ×3; the selectable chip duplicated in `SettingsDrawer.jsx:265-279, 295-309` though `.y-pill`/`.y-msel` exist. Candidates: `.y-value`, `.y-eyebrow`, `.y-section-title`, `.y-source`, `.y-skeleton`.
+Recounted 2026-12-15:
+
+- Mono value (14px/500) ×5: `ForecastTab.jsx:40`, `TrendsTab.jsx:187`, `:524`, `ActivityScoreCard.jsx:39`, `SunMoonCard.jsx:10`. Two 15px variants: `ForecastTab.jsx:67`, `HeroCard.jsx:468`.
+- Uppercase labels ×18 with 5 letter-spacings, in `ChangelogModal`, `TrendsTab`, `SunMoonCard`, `HeroCard`, `SettingsDrawer`, `ForecastTab`, `StationForm` and `TrendsLockedPlaceholder`.
+- Section headers ×3: `ForecastTab.jsx:227`, `:279`, `TrendsTab.jsx:351`.
+- "API source" footer ×3: `NowTab.jsx:72`, `ForecastTab.jsx:303`, `TrendsTab.jsx:546`. ForecastTab's says "TWC" even in preview, where the forecast comes from Open-Meteo.
+- Skeletons ×3: `NowTab.jsx:15`, `ForecastTab.jsx:87`, `:102`.
+- AI badge and "Updated … · refreshes hourly" ×2: `HeroCard.jsx:175`, `:230`, `ForecastTab.jsx:113`, `:126`.
+- Text inputs ×5: `StationForm.jsx:77`, `:216`, `LocationSearchInput.jsx:125`, `LocationSetup.jsx:127`, `ChangelogModal.jsx:149`.
+
+Candidates: `.y-value`, `.y-eyebrow`, `.y-section-title`, `.y-source`, `.y-skeleton`, `.y-input`.
 
 **12. Hour formatters multiplying**
 
-Partly done 2026-11-17: `fmtClockTime(date, timeZone)` in `format.js` replaced the identical `fmtSunTime`/`fmtMoonTime` and the `updatedAt` line copied in `HeroCard.jsx`/`ForecastTab.jsx`. Still open: `RadarTab.jsx` frame times ignore `getLocaleHour12` (could use `fmtClockTime`); `AlertsSheet.jsx` `fmtAlertTime` (weekday + time) stays separate. Hour formatters still overlap: `shortHour` '9p', `fmtHourShort` '9P', `fmtHourIso`/`fmtTimeTick` '9pm' with identical bodies, `getBestWindow`'s '2 PM' — and the server parses the last one (`api/insight.js` `bestWindow.replace('Peak ', '')`).
+Partly done 2026-11-17: `fmtClockTime(date, timeZone)` in `format.js` replaced the identical `fmtSunTime`/`fmtMoonTime` and the `updatedAt` line copied in `HeroCard.jsx`/`ForecastTab.jsx`. Still open: `RadarTab.jsx:132` frame times ignore `getLocaleHour12` (could use `fmtClockTime`); `AlertsSheet.jsx` `fmtAlertTime` (weekday + time) stays separate. Hour formatters still overlap: `shortHour` '9p', `fmtHourShort` '9P', `fmtHourIso`/`fmtTimeTick` '9pm' with identical bodies, `getBestWindow`'s '2 PM' — and the last one's "Peak " prefix is stripped again in 2 places (`api/insight.js:227`, `ActivityScoreCard.jsx:129`). `getBestWindow` and the dashboard's hard-coded `DAY_TICKS` (`DashboardView.jsx:199`, added since) show AM/PM to 24-hour users.
+
+**23. Bottom sheet built 3 times**
+
+Backdrop, panel and drag handle are repeated in `AlertsSheet.jsx:100`, `ChangelogModal.jsx:51` and `SettingsDrawer.jsx:124`. They already differ: ChangelogModal doesn't handle Escape.
+
+**24. Most of `THEMES` in `themes.js` is unused**
+
+Of 30 fields per theme only 7 are read (`accent`, `yoy`, `tempHigh`, `tempLow`, `bg`, `ts`, `hero`). The other 23 repeat the `body.theme-*` blocks in `index.css` by hand. `--deco-ring` is defined in all 6 themes and used nowhere.
+
+**25. Date-key parsing is written 4 times**
+
+`YYYYMMDD` is sliced by hand in `trends.js:15`, `precipType.js:136`, `precipModel.js:19` and `:20`. These belong in `dateUtils.js`.
+
+**26. Small leftovers**
+
+`HourSkeleton` (`ForecastTab.jsx:80`) is unused, and the 3 skeletons animate with a `pulse` keyframe that doesn't exist. `api/importResolution.test.js:18` doesn't cover `api/client-error.js`. `formatSnowEstimate` (`precipWords.js:40`) bypasses `units.js` and `fixed()`. `client-error.js` says both ends scrub reports, but only the server does. The precipitation model's cache check (`precipModel.js:75`) lacks the `age >= 0` guard.

@@ -110,6 +110,13 @@ export function isSetupHash(hash) {
   return typeof hash === 'string' && (hash.startsWith(`#${SETUP_FLAG}=`) || hash.startsWith(`#${SETUP_FLAG}&`));
 }
 
+// What the address holds: 'ok' for a setup link, 'damaged' for one that can't
+// be read (cut short when copied, say), null for anything else.
+export function setupLinkState(hash) {
+  if (!isSetupHash(hash)) return null;
+  return readDeviceLink(hash) ? 'ok' : 'damaged';
+}
+
 // Removes a setup link from the address bar (without a reload), so a later
 // reload can't bring back the old key over one saved since.
 export function clearSetupHash() {

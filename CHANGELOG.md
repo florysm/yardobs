@@ -2,6 +2,25 @@
 
 All notable changes to YardObs are listed here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.17.1] - 2026-12-17
+
+### Fixed
+
+- Severe-weather alerts stay on screen when a refresh fails, the alerts sheet no longer reopens by itself, and switching places no longer shows the old place's readings.
+- Snow due later today no longer makes this morning's rain count as snowmelt, and falling snow is called snow on the main card and in the AI briefings.
+- The main card's conditions now follow your rain gauge, so they agree with the theme.
+- The 30 Day view on Trends no longer loses days or shows rain totals that are too low; a dash appears until every day has loaded.
+- Trends stays up to date while it's open, its Low can't sit above the current temperature, and last year's rain line no longer drops at midnight.
+- Today's low on the Forecast and Dashboard now includes what your station has already recorded.
+- The moon drawing now matches its phase, and is the right way round south of the equator.
+- Pressing Enter in the location search no longer picks a place from your previous search.
+- Radar now pauses on the last frame instead of the oldest, and the hourly forecast's day label changes at the right time in wide windows.
+- Preview and Explore measure rain rates correctly and no longer mention "your station" or use your home station's high and low.
+- The AI briefing no longer calls last year a dry day when the rain reading is missing, and the iPhone widget no longer shows "Sunny" when its forecast fails to load (tap "Update installed widget" in Settings to get this).
+- Setup links now work when YardObs is already open, a damaged link says so, and the TV app no longer goes back to an old link (the TV part needs the new TV app).
+- Alerts, AI tags and reminders are laid out properly on older iPads.
+- Devices in US territories, Indianapolis, Louisville and Myanmar now start in imperial units.
+
 ## [1.17.0] - 2026-12-08
 
 ### Added

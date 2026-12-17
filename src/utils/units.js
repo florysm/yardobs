@@ -2,10 +2,10 @@ import { degreesToCompass, fixed } from './format.js';
 
 export const UNITS = { IMPERIAL: 'imperial', METRIC: 'metric' };
 
-const IMPERIAL_REGIONS = new Set(['US', 'LR', 'MM']);
+const IMPERIAL_REGIONS = new Set(['US', 'PR', 'VI', 'GU', 'MP', 'AS', 'UM', 'LR', 'MM']);
 
-// IANA time zones covering the US (incl. territories with distinct zones),
-// Liberia, and Myanmar — the only places that use imperial units day to day.
+// IANA time zones covering the US and its territories, Liberia, and Myanmar
+// (old and current names: browsers differ in which one they report) — the only places that use imperial units day to day.
 // Time zone comes from the device's physical location (OS/GPS), so unlike
 // navigator.language it isn't fooled by someone who leaves their phone's
 // language set to "English (United States)" while living abroad.
@@ -19,7 +19,10 @@ const IMPERIAL_TIMEZONES = new Set([
   'America/North_Dakota/Center', 'America/North_Dakota/New_Salem', 'America/Juneau',
   'America/Metlakatla', 'America/Nome', 'America/Sitka', 'America/Yakutat',
   'America/Adak', 'Pacific/Honolulu',
-  'Africa/Monrovia', 'Asia/Yangon',
+  'America/Indiana/Indianapolis', 'America/Kentucky/Louisville',
+  'America/Puerto_Rico', 'America/St_Thomas', 'Pacific/Guam', 'Pacific/Saipan',
+  'Pacific/Pago_Pago', 'Pacific/Midway', 'Pacific/Wake',
+  'Africa/Monrovia', 'Asia/Yangon', 'Asia/Rangoon',
 ]);
 
 // Pure decision helpers (extracted so the imperial/metric logic is testable

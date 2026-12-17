@@ -29,7 +29,7 @@ adb shell am start -n app.yardobs.tv/.MainActivity \
 
 Keep the single quotes; the `#` and `&` in the link would otherwise be eaten by the shell. Sizes: `large` (across the room — the usual TV pick), `normal`, `detailed`, `auto`.
 
-The link is used once. After that the app opens `https://yardobs.app/` and the web app remembers your station, key and size. To change the size later, run the same command with just `--es url 'https://yardobs.app/?dashboard=detailed'`.
+Each setup link is used once: with the app closed, sending one it has already used does nothing (to go back to an older link, open the app first, then send it). After that the app opens `https://yardobs.app/` and the web app remembers your station, key and size. To change the size later, run the same command with just `--es url 'https://yardobs.app/?dashboard=detailed'`.
 
 Without a link, launching the app shows the normal YardObs setup screen, which you can fill in with the remote and on-screen keyboard.
 

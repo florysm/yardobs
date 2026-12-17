@@ -27,6 +27,13 @@ describe('widget parity', () => {
     expect(widget.condition(42, 1).label).toBe(labelFor(wmoToTwc(42, 1)));
   });
 
+  it('shows the unknown condition, not Sunny, when the forecast call failed', () => {
+    for (const code of [null, undefined]) {
+      expect(widget.condition(code, 1)).toEqual(widget.condition(42, 1));
+      expect(widget.condition(code, 1).label).not.toBe('Sunny');
+    }
+  });
+
   it('warns about key expiry on the same schedule', () => {
     expect(widget.KEY_WARN_DAYS).toBe(KEY_WARN_DAYS);
     const now = new Date(2026, 10, 17, 22, 30);

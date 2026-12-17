@@ -46,3 +46,11 @@ export async function searchLocations(query) {
     return [];
   }
 }
+
+// The suggestion Enter should pick, or null to look up the typed text instead.
+// `results` is { query, items }: while a new search is on its way the list still
+// shows the previous query's places, and those must not be picked by Enter.
+export function suggestionForEnter(results, query, activeIndex = -1) {
+  if (results.query !== query) return null;
+  return results.items[activeIndex] ?? results.items[0] ?? null;
+}

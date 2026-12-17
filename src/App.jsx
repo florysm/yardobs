@@ -22,7 +22,7 @@ import { summarize } from './utils/trends';
 import { detectDefaultUnits } from './utils/units';
 import { resolveAutoTheme } from './utils/sky';
 import { useTodayPrecipKind } from './hooks/useTodayPrecipKind';
-import { readDeviceLink, isSetupHash, clearSetupHash, setupFingerprint } from './utils/deviceSetup';
+import { readDeviceLink, setupLinkState, clearSetupHash, setupFingerprint } from './utils/deviceSetup';
 import { normalizeSize } from './utils/dashboardSize';
 
 const TrendsTab = lazy(() => import('./components/TrendsTab'));
@@ -94,12 +94,13 @@ function consumeDeviceLink() {
   if (isInstalledApp()) clearSetupHash();
 }
 
+// The note to show: 'ok', 'damaged' or null (see setupLinkState).
 function setupLinkInAddress() {
-  try { return isSetupHash(window.location.hash) && !isInstalledApp(); } catch { return false; }
+  try { return isInstalledApp() ? null : setupLinkState(window.location.hash); } catch { return null; }
 }
 
 // Shown in a Safari tab while a setup link is still in the address.
-function SetupLinkNote({ onDone }) {
+function SetupLinkNote({ state, onDone }) {
   return (
     <div style={{
       position: 'fixed', top: 12, left: 12, right: 12, maxWidth: 560, margin: '0 auto', zIndex: 310,
@@ -108,7 +109,9 @@ function SetupLinkNote({ onDone }) {
       display: 'flex', alignItems: 'center', fontSize: 13, color: 'var(--tp)', lineHeight: 1.45,
     }}>
       <div style={{ flex: 1, minWidth: 0, marginRight: 12 }}>
-        <b>This device is set up.</b> To use YardObs from your Home Screen, tap Share → Add to Home Screen now, from this page.
+        {state === 'damaged'
+          ? <><b>This setup link couldn't be read.</b> Part of it may be missing. Make a new one in Settings on your other device and open it here.</>
+          : <><b>This device is set up.</b> To use YardObs from your Home Screen, tap Share → Add to Home Screen now, from this page.</>}
       </div>
       <button type="button" onClick={onDone} style={{
         padding: '8px 14px', borderRadius: 10, border: 'none', background: 'var(--accent)', color: '#fff',
@@ -170,6 +173,8 @@ export default function App() {
   // Alias for components that still reference stationId directly
   const stationId = profile?.stationId ?? null;
   const exploring = isExploring(profile);
+  // No station behind what's shown: Preview, or exploring another place.
+  const forecastOnly = isPreviewProfile(profile) || exploring;
 
   // Re-read after each credential save (StationForm writes it alongside the key).
   const keyExpires = useMemo(() => readStored(STORAGE_KEYS.TWC_KEY_EXPIRES), [credentialsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -223,8 +228,21 @@ export default function App() {
 
   const dismissSetupNote = () => {
     clearSetupHash();
-    setSetupNote(false);
+    setSetupNote(null);
   };
+
+  // A setup link opened while the app is already running changes only the part
+  // after '#', which doesn't reload the page (the TV app and a link pasted into
+  // an open tab both do this). Links are applied on load, so reload.
+  useEffect(() => {
+    const onHash = () => {
+      const state = setupLinkState(window.location.hash);
+      if (state === 'ok') window.location.reload();
+      else setSetupNote(setupLinkInAddress());
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   // A setup link pasted on the first-run screen.
   const handleSetupLink = (link) => {
@@ -275,6 +293,10 @@ export default function App() {
     if (stationId) fetchHistoryDaily(toDateStr(new Date()));
   }, [stationId, fetchHistoryDaily, currentObsTime]);
 
+  // Alerts that clear close the sheet, so the next one waits for a tap.
+  const hasAlerts = !!alerts?.length;
+  useEffect(() => { if (!hasAlerts) setAlertsOpen(false); }, [hasAlerts]);
+
   // Null while exploring: the history is still the home station's.
   const todayObserved = useMemo(
     () => (exploring ? null : summarize(historyDaily[toDateStr(new Date())])),
@@ -321,7 +343,7 @@ export default function App() {
         />
       )}
 
-      {setupNote && <SetupLinkNote onDone={dismissSetupNote} />}
+      {setupNote && <SetupLinkNote state={setupNote} onDone={dismissSetupNote} />}
 
       {alertsOpen && alerts?.length > 0 && (
         <AlertsSheet alerts={alerts} onClose={() => setAlertsOpen(false)} />
@@ -407,6 +429,7 @@ export default function App() {
         fetchHistoryDaily={fetchHistoryDaily}
         hourlyForecast={hourlyForecast}
         units={units}
+        forecastOnly={forecastOnly}
       />
       <NavTabs active={activeTab} onChange={setActiveTab} />
 
@@ -459,6 +482,7 @@ export default function App() {
                 lat={current?.lat ?? null}
                 lon={current?.lon ?? null}
                 isLoading={isLoading}
+                forecastOnly={forecastOnly}
               />
             </Suspense>
           </ErrorBoundary>

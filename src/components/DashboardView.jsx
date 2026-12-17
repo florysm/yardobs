@@ -396,6 +396,7 @@ export default function DashboardView({
               fetchHistoryDaily={fetchHistoryDaily}
               hourlyForecast={hourlyForecast}
               units={units}
+              forecastOnly={isPreviewProfile(profile) || isExploring(profile)}
             />
             {layout.sunMoon && (
               <div style={{ marginTop: 16 }}>

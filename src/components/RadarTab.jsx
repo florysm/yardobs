@@ -10,7 +10,7 @@ const BASEMAP_TILES = 'https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}
   + (STADIA_KEY ? `?api_key=${encodeURIComponent(STADIA_KEY)}` : '');
 const RADAR_OPACITY = 0.8;
 const FRAME_INTERVAL_MS = 600;
-const LAST_FRAME_HOLD_MS = 1500; // pause on most-recent frame before looping
+const LAST_FRAME_HOLD_MS = 1500; // pause on the last frame before looping
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000; // IEM tiles are cached for 5 minutes
 
 // Approximates the NWS reflectivity ramp used by the IEM tiles (dBZ, light → extreme).
@@ -137,12 +137,11 @@ function readStoredRange() {
   return v in RADAR_RANGES ? v : DEFAULT_RADAR_RANGE;
 }
 
-export default function RadarTab({ lat, lon, isLoading }) {
+export default function RadarTab({ lat, lon, isLoading, forecastOnly = false }) {
   const [range, setRange]           = useState(readStoredRange);
   const [plan, setPlan]             = useState(() => buildRadarFrames(Date.now(), range));
   const [frameIndex, setFrameIndex] = useState(() => plan.pastCount - 1); // most recent observed frame
   const [playing, setPlaying]       = useState(false);
-  const timerRef = useRef(null);
   const { frames, pastCount } = plan;
   const covered = lat != null && lon != null && hasRadarCoverage(lat, lon);
 
@@ -170,22 +169,14 @@ export default function RadarTab({ lat, lon, isLoading }) {
 
   useEffect(() => {
     if (!playing || frames.length === 0) return;
-    const advance = () => {
-      let next;
-      setFrameIndex(i => {
-        next = (i + 1) % frames.length;
-        return next;
-      });
-      // Schedule outside the updater — updaters run twice in Strict Mode,
-      // which would create two timers per tick and cause runaway speedup.
-      timerRef.current = setTimeout(advance, next === 0 ? LAST_FRAME_HOLD_MS : FRAME_INTERVAL_MS);
-    };
-    timerRef.current = setTimeout(advance, FRAME_INTERVAL_MS);
-    return () => {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    };
-  }, [playing, frames.length]);
+    // One timer per frame shown; the last frame stays up longer before the loop.
+    const isLast = frameIndex === frames.length - 1;
+    const id = setTimeout(
+      () => setFrameIndex(i => (i + 1) % frames.length),
+      isLast ? LAST_FRAME_HOLD_MS : FRAME_INTERVAL_MS,
+    );
+    return () => clearTimeout(id);
+  }, [playing, frameIndex, frames.length]);
 
   const prevFrame = () => {
     setPlaying(false);
@@ -252,7 +243,7 @@ export default function RadarTab({ lat, lon, isLoading }) {
             }}
           >
             <Tooltip permanent direction="right" offset={[10, 0]}>
-              <span style={{ fontSize: 10 }}>Your Station</span>
+              <span style={{ fontSize: 10 }}>{forecastOnly ? 'Selected location' : 'Your Station'}</span>
             </Tooltip>
           </CircleMarker>
         </MapContainer>

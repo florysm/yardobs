@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { searchLocations, forwardGeocode } from '../utils/geocode';
+import { searchLocations, forwardGeocode, suggestionForEnter } from '../utils/geocode';
+
+const NO_RESULTS = { query: '', items: [] };
 
 export default function LocationSearchInput({
   onSelect,
@@ -9,7 +11,7 @@ export default function LocationSearchInput({
   variant = 'default',
 }) {
   const [query, setQuery]           = useState(initialValue);
-  const [suggestions, setSuggestions] = useState([]);
+  const [results, setResults]       = useState(NO_RESULTS); // places, and the query they answer
   const [activeIndex, setActiveIndex] = useState(-1);
   const [isOpen, setIsOpen]         = useState(false);
   const [error, setError]           = useState('');
@@ -18,7 +20,8 @@ export default function LocationSearchInput({
   const inputRef    = useRef(null);
   const listRef     = useRef(null);
   const debounceRef = useRef(null);
-  const abortRef    = useRef(null);
+  const abortRef    = useRef(null); // the latest search or lookup; aborted ones are ignored
+  const suggestions = results.items;
 
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus();
@@ -38,15 +41,20 @@ export default function LocationSearchInput({
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  // Drops a search that is waiting or on its way, so it can't reopen the list.
+  const cancelSearch = () => {
+    clearTimeout(debounceRef.current);
+    abortRef.current?.abort();
+  };
+
   const handleChange = (e) => {
     const val = e.target.value;
     setQuery(val);
     setError('');
-    clearTimeout(debounceRef.current);
-    abortRef.current?.abort();
+    cancelSearch();
 
     if (val.trim().length < 2) {
-      setSuggestions([]);
+      setResults(NO_RESULTS);
       setIsOpen(false);
       return;
     }
@@ -54,19 +62,20 @@ export default function LocationSearchInput({
     debounceRef.current = setTimeout(async () => {
       const ctrl = new AbortController();
       abortRef.current = ctrl;
-      const results = await searchLocations(val);
+      const items = await searchLocations(val);
       if (!ctrl.signal.aborted) {
-        setSuggestions(results);
-        setIsOpen(results.length > 0);
+        setResults({ query: val, items });
+        setIsOpen(items.length > 0);
         setActiveIndex(-1);
       }
     }, 300);
   };
 
   const select = (lat, lon, label) => {
+    cancelSearch();
     inputRef.current?.blur();
     setQuery('');
-    setSuggestions([]);
+    setResults(NO_RESULTS);
     setIsOpen(false);
     setActiveIndex(-1);
     setError('');
@@ -84,19 +93,19 @@ export default function LocationSearchInput({
       setActiveIndex(i => Math.max(i - 1, -1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (activeIndex >= 0 && suggestions[activeIndex]) {
-        const s = suggestions[activeIndex];
-        select(s.lat, s.lon, s.label);
-      } else if (suggestions.length > 0) {
-        const s = suggestions[0];
-        select(s.lat, s.lon, s.label);
+      const pick = suggestionForEnter(results, query, activeIndex);
+      if (pick) {
+        select(pick.lat, pick.lon, pick.label);
       } else if (query.trim()) {
         setError('');
+        cancelSearch();
+        const ctrl = new AbortController();
+        abortRef.current = ctrl;
         try {
           const { lat, lon, label } = await forwardGeocode(query.trim());
-          select(lat, lon, label);
+          if (!ctrl.signal.aborted) select(lat, lon, label);
         } catch (err) {
-          setError(err.message);
+          if (!ctrl.signal.aborted) setError(err.message);
         }
       }
     } else if (e.key === 'Escape') {
@@ -126,11 +135,12 @@ export default function LocationSearchInput({
       {selected ? (
         <div style={{
           ...inputStyle,
-          display: 'flex', alignItems: 'center', gap: 6,
+          display: 'flex', alignItems: 'center',
           color: 'var(--accent)', borderColor: 'var(--accent)',
         }}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+            style={{ flexShrink: 0, marginRight: 6 }}>
             <polyline points="20 6 9 17 4 12" />
           </svg>
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selected}</span>

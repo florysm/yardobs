@@ -130,12 +130,12 @@ export default function ChangelogModal({ onClose, stationId = null, isPreview = 
             <div style={{ fontSize: 11, color: 'var(--ts)', marginBottom: 10, lineHeight: 1.5 }}>
               Opens GitHub — your description and context will be pre-filled.
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', margin: '0 -6px 6px 0' }}>
               {[`v${__APP_VERSION__}`, isPreview ? 'Preview Mode' : (stationId ?? 'No station')].map(label => (
                 <div key={label} style={{
                   fontSize: 10, color: 'var(--ts)',
                   background: 'var(--soft)', border: '1px solid var(--border)',
-                  borderRadius: 99, padding: '2px 8px',
+                  borderRadius: 99, padding: '2px 8px', margin: '0 6px 6px 0',
                 }}>
                   {label}
                 </div>
@@ -165,18 +165,18 @@ export default function ChangelogModal({ onClose, stationId = null, isPreview = 
               />
               {!screenshot ? (
                 <label htmlFor="bug-screenshot" style={{
-                  display: 'flex', alignItems: 'center', gap: 8,
+                  display: 'flex', alignItems: 'center',
                   padding: '9px 12px', borderRadius: 10, cursor: 'pointer',
                   border: '1px dashed var(--border)', color: 'var(--ts)',
                   fontSize: 12, fontFamily: 'var(--font-body)',
                 }}>
-                  <span style={{ fontSize: 16 }}>📎</span> Attach screenshot (optional)
+                  <span style={{ fontSize: 16, marginRight: 8 }}>📎</span> Attach screenshot (optional)
                 </label>
               ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
                   <img src={previewUrl} alt="screenshot preview" style={{
                     width: 56, height: 56, objectFit: 'cover', borderRadius: 8,
-                    border: '1px solid var(--border)', flexShrink: 0,
+                    border: '1px solid var(--border)', flexShrink: 0, marginRight: 10,
                   }} />
                   <div style={{ flex: 1, fontSize: 11, color: 'var(--ts)', lineHeight: 1.4, minWidth: 0 }}>
                     <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{screenshot.name}</div>
@@ -184,7 +184,7 @@ export default function ChangelogModal({ onClose, stationId = null, isPreview = 
                   </div>
                   <button onClick={() => setScreenshot(null)} style={{
                     background: 'none', border: 'none', cursor: 'pointer',
-                    fontSize: 14, color: 'var(--ts)', padding: 4, flexShrink: 0,
+                    fontSize: 14, color: 'var(--ts)', padding: 4, flexShrink: 0, marginLeft: 10,
                   }}>✕</button>
                 </div>
               )}
@@ -218,19 +218,19 @@ export default function ChangelogModal({ onClose, stationId = null, isPreview = 
           <div key={release.version} style={{ marginBottom: 24 }}>
             {/* Version header */}
             <div style={{
-              display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 10,
+              display: 'flex', alignItems: 'baseline', marginBottom: 10,
             }}>
               <div style={{
                 fontFamily: 'var(--font-display)', fontSize: 15,
                 color: i === 0 ? 'var(--accent)' : 'var(--tp)',
-                fontWeight: 600,
+                fontWeight: 600, marginRight: 10,
               }}>
                 v{release.version}
               </div>
               {i === 0 && (
                 <div style={{
                   fontSize: 10, fontWeight: 600, letterSpacing: '0.5px',
-                  color: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
+                  color: 'var(--accent)', background: 'var(--soft)',
                   padding: '2px 7px', borderRadius: 99, textTransform: 'uppercase',
                 }}>
                   Latest
@@ -263,12 +263,12 @@ export default function ChangelogModal({ onClose, stationId = null, isPreview = 
                 }}>
                   {section.items.map((item, j) => (
                     <div key={j} style={{
-                      display: 'flex', gap: 8,
+                      display: 'flex',
                       paddingTop: j > 0 ? 7 : 0,
                       marginTop: j > 0 ? 7 : 0,
                       borderTop: j > 0 ? '1px solid var(--border)' : 'none',
                     }}>
-                      <div style={{ color: 'var(--ts)', fontSize: 12, flexShrink: 0, marginTop: 1 }}>·</div>
+                      <div style={{ color: 'var(--ts)', fontSize: 12, flexShrink: 0, marginTop: 1, marginRight: 8 }}>·</div>
                       <div style={{ fontSize: 13, color: 'var(--tp)', lineHeight: 1.45 }}>{item}</div>
                     </div>
                   ))}

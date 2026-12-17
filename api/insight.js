@@ -356,8 +356,8 @@ function buildDailyCall({ stationId, placeName, date, c, yoyReadings, yoyHourTem
     // (precipType.js): an unheated gauge also counts snow melting into it,
     // often days after it fell, so a thaw can read as a wet day.
     const rain = (() => {
-      if (!day) return '';
-      const total = day.imperial?.precipTotal ?? 0;
+      const total = day?.imperial?.precipTotal;
+      if (total == null) return ''; // no reading is not a dry day
       const kind = yoyPrecipKind ?? classifyPrecip({ gauge: total, low: day.imperial?.tempLow });
       const amt = formatPrecipTotal(total, units);
       return lastYearWords(kind, amt, yoySnowCm, units);

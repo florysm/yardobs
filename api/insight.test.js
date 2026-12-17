@@ -144,6 +144,13 @@ describe('insight handlers', () => {
     expect(create.mock.calls[0][0].messages[0].content).toContain('vs. this time last year; no precipitation that day.');
   });
 
+  it("daily: a missing rain reading last year isn't called a dry day", async () => {
+    create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"narrative":"n","tags":[]}' }] });
+    await call({ type: 'daily', stationId: 'S1', date: '2026-11-23', period: 'afternoon', units: 'imperial',
+      current: { temp: 54 }, yoyHourTemp: 50, yoyReadings: [{ imperial: { tempAvg: 44, precipTotal: null } }] });
+    expect(create.mock.calls[0][0].messages[0].content).toContain('Last year: +4°F vs. this time last year.');
+  });
+
   it("daily: falls back to last year's day average, and says so", async () => {
     create.mockResolvedValue({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"narrative":"n","tags":[]}' }] });
     await call({ type: 'daily', stationId: 'S1', date: '2026-11-19', period: 'afternoon', units: 'imperial',

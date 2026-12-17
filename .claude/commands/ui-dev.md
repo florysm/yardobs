@@ -90,7 +90,7 @@ Prefer these classes over custom inline styles:
 3. **Don't add Tailwind utility classes for colors.** The whole app uses CSS variables, not Tailwind color utilities. Mixing them breaks theme switching.
 4. **Don't touch weather icon selection.** `ICONS` and `LABELS` in `src/utils/weatherIcons.js` (via `iconFor` / `labelFor`) map `iconCode` → emoji/text. The icon shown for current conditions is intentionally NOT theme-driven.
 5. **Test all 6 themes visually.** Use the Settings drawer → Preview Conditions chips (in Auto mode) to cycle through all themes. Check: hero gradient, card backgrounds, text contrast, any new elements you added. List this for the user to check; don't start the dev server yourself.
-6. **Keep iOS 10 Safari working** (an iPad 4 runs the Dashboard). It ignores flex `gap`, `inset` and flex on `<button>`: use margins, `top/right/bottom/left`, and an inner `<span>`. Tap-to-close backdrops need `cursor: pointer`.
+6. **Keep iOS 10 Safari working** (an iPad 4 runs the Dashboard). It ignores flex `gap`, `inset`, `color-mix()` and flex on `<button>`: use margins, `top/right/bottom/left`, `tint()` (`src/utils/tint.js`) and an inner `<span>`. Grids need `gridGap`. Tap-to-close backdrops need `cursor: pointer`.
 
 ## Key Files
 

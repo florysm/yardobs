@@ -243,7 +243,9 @@ export default function ForecastTab({ forecast, isLoading, hourlyForecast, airQu
           <div
             ref={scrollRef}
             onScroll={handleHourlyScroll}
-            style={{ overflowX: 'auto', paddingBottom: 4, marginBottom: 20, width: '100%' }}
+            // Positioned, so each group's offsetLeft (handleHourlyScroll) is
+            // measured from this box and not from the page.
+            style={{ position: 'relative', overflowX: 'auto', paddingBottom: 4, marginBottom: 20, width: '100%' }}
           >
             {/* Layout lives in .fc-hourly-track / .fc-hourly-group (index.css),
                 sized here with explicit pixel widths — see the comment there.

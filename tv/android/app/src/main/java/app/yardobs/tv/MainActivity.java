@@ -18,6 +18,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import java.util.HashSet;
+import java.util.Set;
+
 // YardObs for Google TV / Android TV: a full-screen WebView on the hosted app.
 //
 // The web app already has a Dashboard mode (?dashboard=large|normal|detailed)
@@ -38,7 +41,8 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_HOME = "https://yardobs.app/";
     private static final String PREFS = "yardobs";
     private static final String PREF_HOME = "home";
-    private static final String PREF_USED_URL = "usedUrl";
+    private static final String PREF_USED_URL = "usedUrl";            // the last link opened
+    private static final String PREF_USED_SETUPS = "usedSetupUrls";   // every #setup link opened
     private static final long RETRY_MS = 30_000;
 
     private WebView webView;
@@ -112,17 +116,27 @@ public class MainActivity extends Activity {
     // Each link is used once. Android can recreate the activity from the same
     // launch intent later (after the process was killed, or a reboot), and the
     // link must not reopen and reset the size then, so a fresh start ignores
-    // the link it last used. A link sent while the app is open (onNewIntent)
-    // always applies.
+    // the link it last used. It also ignores every setup link used before:
+    // Android keeps the first launch intent, so after a newer link arrived
+    // through onNewIntent, a restart would bring back the older link's key.
+    // Size-only links aren't kept, so one can be sent again. A link sent while
+    // the app is open (onNewIntent) always applies.
     private String startUrl(Intent intent, boolean isNewIntent) {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String url = intent == null ? null : intent.getStringExtra("url");
-        if (url != null && !isNewIntent && url.equals(prefs.getString(PREF_USED_URL, null))) url = null;
+        // Copied: the set getStringSet returns must not be modified.
+        Set<String> usedSetups = new HashSet<>(prefs.getStringSet(PREF_USED_SETUPS, new HashSet<>()));
+        String lastUsed = prefs.getString(PREF_USED_URL, null);
+        // Versions before the set only saved the last link; keep it too.
+        if (lastUsed != null && lastUsed.contains("#setup")) usedSetups.add(lastUsed);
+        if (url != null && !isNewIntent && (url.equals(lastUsed) || usedSetups.contains(url))) url = null;
         if (url != null) {
             Uri u = Uri.parse(url);
             if ("https".equals(u.getScheme()) && u.getHost() != null) {
                 String home = "https://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "") + "/";
-                prefs.edit().putString(PREF_HOME, home).putString(PREF_USED_URL, url).apply();
+                if (url.contains("#setup")) usedSetups.add(url);
+                prefs.edit().putString(PREF_HOME, home).putString(PREF_USED_URL, url)
+                        .putStringSet(PREF_USED_SETUPS, usedSetups).apply();
                 return url;
             }
         }

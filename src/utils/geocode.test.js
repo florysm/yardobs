@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { coordLabel, reverseGeocode } from './geocode';
+import { coordLabel, reverseGeocode, suggestionForEnter } from './geocode';
 
 describe('coordLabel', () => {
   it('labels each hemisphere', () => {
@@ -27,5 +27,21 @@ describe('reverseGeocode', () => {
   it('falls back to coordinates when there is no place name', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => ({ address: {} }) }));
     expect(await reverseGeocode(0, -30)).toBe('0.0°N, 30.0°W');
+  });
+});
+
+describe('suggestionForEnter', () => {
+  const items = [{ id: 1, label: 'Portland, Oregon, US' }, { id: 2, label: 'Portland, Maine, US' }];
+  const results = { query: 'Portland', items };
+  it('picks the highlighted place, else the first', () => {
+    expect(suggestionForEnter(results, 'Portland', 1)).toBe(items[1]);
+    expect(suggestionForEnter(results, 'Portland')).toBe(items[0]);
+  });
+  it('never picks a place from the previous query', () => {
+    expect(suggestionForEnter(results, 'Paris')).toBeNull();
+    expect(suggestionForEnter(results, 'Paris', 1)).toBeNull();
+  });
+  it('has nothing to pick from an empty list', () => {
+    expect(suggestionForEnter({ query: 'Xyzzy', items: [] }, 'Xyzzy')).toBeNull();
   });
 });

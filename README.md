@@ -168,6 +168,7 @@ yardobs/
 │   │   ├── sky.js                  # Theme + hero condition rules (code groups, sensor thresholds)
 │   │   ├── sourceTypes.js          # Station vs. forecast-model source type constants
 │   │   ├── storageKeys.js          # localStorage key constants + readStored/writeStored
+│   │   ├── tint.js                 # Hex color → translucent rgba (iOS 10 has no color-mix)
 │   │   ├── trends.js               # Trends chart rows, date keys, rain totals
 │   │   ├── units.js                # Imperial/metric conversion + locale detection
 │   │   ├── weatherCalc.js          # Feels-like, dew point, and related calculations

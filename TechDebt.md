@@ -17,7 +17,7 @@ _None open. Items 1–3 (insight flow, insight handlers, error banner) were fixe
 
 **21. The dashboard and phone layouts repeat each other**
 
-Air Quality / Dew Point / Wind Gust cards (`DashboardView.jsx:409`, `NowTab.jsx:44`), the "Unable to load weather data" card (`DashboardView.jsx:381`, `NowTab.jsx:23`), `GearIcon` (`DashboardView.jsx:93`, `TopBar.jsx:13`), "N min ago" (`DashboardView.jsx:47`, `TopBar.jsx:5`), and the wordmark ×3 (`DashboardView.jsx:350`, `TopBar.jsx:108`, `LocationSetup.jsx:75`).
+Air Quality / Dew Point / Wind Gust cards (`DashboardView.jsx:410`, `NowTab.jsx:44`), the "Unable to load weather data" card (`DashboardView.jsx:381`, `NowTab.jsx:23`), `GearIcon` (`DashboardView.jsx:93`, `TopBar.jsx:13`), "N min ago" (`DashboardView.jsx:47`, `TopBar.jsx:5`), and the wordmark ×3 (`DashboardView.jsx:350`, `TopBar.jsx:108`, `LocationSetup.jsx:75`).
 
 **22. Expired AI insights are never removed from localStorage**
 
@@ -31,11 +31,11 @@ Recounted 2026-12-15:
 
 - Mono value (14px/500) ×5: `ForecastTab.jsx:40`, `TrendsTab.jsx:187`, `:524`, `ActivityScoreCard.jsx:39`, `SunMoonCard.jsx:10`. Two 15px variants: `ForecastTab.jsx:67`, `HeroCard.jsx:468`.
 - Uppercase labels ×18 with 5 letter-spacings, in `ChangelogModal`, `TrendsTab`, `SunMoonCard`, `HeroCard`, `SettingsDrawer`, `ForecastTab`, `StationForm` and `TrendsLockedPlaceholder`.
-- Section headers ×3: `ForecastTab.jsx:227`, `:277`, `TrendsTab.jsx:351`.
-- "API source" footer ×3: `NowTab.jsx:72`, `ForecastTab.jsx:301`, `TrendsTab.jsx:546`. ForecastTab's says "TWC" even in preview, where the forecast comes from Open-Meteo.
+- Section headers ×3: `ForecastTab.jsx:227`, `:279`, `TrendsTab.jsx:351`.
+- "API source" footer ×3: `NowTab.jsx:72`, `ForecastTab.jsx:303`, `TrendsTab.jsx:546`. ForecastTab's says "TWC" even in preview, where the forecast comes from Open-Meteo.
 - Skeletons ×3: `NowTab.jsx:15`, `ForecastTab.jsx:87`, `:102`.
-- AI badge and "Updated … · refreshes hourly" ×2: `HeroCard.jsx:174`, `:229`, `ForecastTab.jsx:113`, `:126`.
-- Text inputs ×5: `StationForm.jsx:77`, `:216`, `LocationSearchInput.jsx:116`, `LocationSetup.jsx:127`, `ChangelogModal.jsx:149`.
+- AI badge and "Updated … · refreshes hourly" ×2: `HeroCard.jsx:175`, `:230`, `ForecastTab.jsx:113`, `:126`.
+- Text inputs ×5: `StationForm.jsx:77`, `:216`, `LocationSearchInput.jsx:125`, `LocationSetup.jsx:127`, `ChangelogModal.jsx:149`.
 
 Candidates: `.y-value`, `.y-eyebrow`, `.y-section-title`, `.y-source`, `.y-skeleton`, `.y-input`.
 
@@ -45,7 +45,7 @@ Partly done 2026-11-17: `fmtClockTime(date, timeZone)` in `format.js` replaced t
 
 **23. Bottom sheet built 3 times**
 
-Backdrop, panel and drag handle are repeated in `AlertsSheet.jsx:97`, `ChangelogModal.jsx:51` and `SettingsDrawer.jsx:124`. They already differ: ChangelogModal doesn't handle Escape.
+Backdrop, panel and drag handle are repeated in `AlertsSheet.jsx:100`, `ChangelogModal.jsx:51` and `SettingsDrawer.jsx:124`. They already differ: ChangelogModal doesn't handle Escape.
 
 **24. Most of `THEMES` in `themes.js` is unused**
 
